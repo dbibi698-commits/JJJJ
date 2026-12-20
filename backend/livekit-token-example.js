@@ -4,6 +4,7 @@ const express = require('express');
 const { AccessToken } = require('livekit-server-sdk');
 const admin = require('firebase-admin');
 admin.initializeApp();
+const LIVEKIT_URL = process.env.LIVEKIT_URL || 'wss://videogram-xlswshh0.livekit.cloud'; // public client URL, secret na
 const app = express(); app.use(express.json());
 // Rate limit: 30 token requests / 10 min / IP+uid (use Redis in production)
 const hits = new Map();
@@ -27,7 +28,7 @@ app.post('/v1/livekit/token', async (req, res) => {
     });
     at.addGrant({ roomJoin: true, room, canPublish: true, canSubscribe: true,
       roomAdmin: role === 'host' });
-    res.json({ token: await at.toJwt(), url: process.env.LIVEKIT_URL, expiresAt: Date.now() + 600000 });
+    res.json({ token: await at.toJwt(), url: LIVEKIT_URL, expiresAt: Date.now() + 600000 });
   } catch (e) { res.status(401).json({ error: 'unauthorized' }); }
 });
 app.listen(process.env.PORT || 8080);

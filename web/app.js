@@ -1,4 +1,5 @@
 const firebaseConfig={apiKey:"AIzaSyDyLI_975p5PenjNeCdRmb-mp3ER6c8-_E",authDomain:"instagram-copy-a58f0.firebaseapp.com",databaseURL:"https://instagram-copy-a58f0-default-rtdb.firebaseio.com",projectId:"instagram-copy-a58f0",storageBucket:"instagram-copy-a58f0.firebasestorage.app",messagingSenderId:"806977326299",appId:"1:806977326299:web:076e88786733739497d0fe",measurementId:"G-QJMXE7T5P3"};
+const LIVEKIT_URL='wss://videogram-xlswshh0.livekit.cloud'; // public client URL only; token backend theke asbe, secret client e nai
 const DB='https://instagram-copy-a58f0-default-rtdb.firebaseio.com';
 const $=id=>document.getElementById(id);
 const store={
@@ -10,6 +11,7 @@ const store={
 let posts=store.posts; // fake post/engagement nai
 let interests=new Set(JSON.parse(localStorage.getItem('vg_interests')||'["travel","music"]'));
 if(localStorage.getItem('vg_dark')==='1')document.body.classList.add('dark');
+if(localStorage.getItem('vg_reduced_motion')==='1')document.body.classList.add('reduced-motion');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function score(p){let s=Math.log1p(p.likes||0)*4+(p.comments||[]).length*8;interests.forEach(t=>{if((p.caption||'').toLowerCase().includes('#'+t))s+=30});return s}
@@ -34,7 +36,9 @@ function card(p,i){
 let current='home';let feedMode='For You';let cart=JSON.parse(localStorage.getItem('vg_cart')||'[]');let collections=JSON.parse(localStorage.getItem('vg_collections')||'["All Posts","Travel","Music"]');
 function render(){show(current)}
 function show(tab){
- current=tab;$('offline').hidden=navigator.onLine;
+ current=tab;
+ const navTab={settings:'profile',features:'profile',messages:'profile',notifications:'profile',shop:'profile',login:'home',register:'home'}[tab]||tab;
+ document.querySelectorAll('#menu .nav-item').forEach(b=>{const on=b.dataset.tab===navTab;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});$('offline').hidden=navigator.onLine;
  if(!store.user&&tab!=='login'&&tab!=='register')tab='login';
  const app=$('app');
  if(tab==='login'||tab==='register'){
@@ -105,7 +109,7 @@ function show(tab){
   <label><input type="checkbox" onchange="localStorage.setItem('vg_activity',this.checked?'1':'0')"> Activity status</label>
   <label><input type="checkbox" onchange="localStorage.setItem('vg_read_receipts',this.checked?'1':'0')"> Read receipts</label></p>
   <div class="row"><button onclick="hiddenWords()">Hidden words</button><button onclick="alert('2FA/login activity backend lagbe')">🔐 Security</button><button onclick="alert('Data download request backend lagbe')">⬇️ Download data</button><button onclick="show('settings')">⚙️ Settings</button></div>
-  <h3>🛠️ Technical Center V7</h3><div class="row"><button onclick="algoReset()">🧭 Algorithm reset</button><button onclick="dataExport()">⬇️ Download my data</button><button onclick="alert('Permissions: camera/mic/media/notifications only dorkar hole. Bluetooth/contacts/location chaowa hoy na.')">🔐 Permissions</button><button onclick="alert('Network: '+(navigator.onLine?'online':'offline')+' • Data saver local setting')">🌐 Network/Data saver</button></div><p>No admin panel. Real call Jitsi WebRTC diye, simulated call na. E2EE claim na.</p>`;return;
+  <h3>🛠️ Technical Center V8</h3><div class="row"><button onclick="algoReset()">🧭 Algorithm reset</button><button onclick="dataExport()">⬇️ Download my data</button><button onclick="alert('Permissions: camera/mic/media/notifications only dorkar hole. Bluetooth/contacts/location chaowa hoy na.')">🔐 Permissions</button><button onclick="alert('Network: '+(navigator.onLine?'online':'offline')+' • Data saver local setting')">🌐 Network/Data saver</button></div><p>No admin panel. Real call Jitsi WebRTC diye, simulated call na. E2EE claim na.</p>`;return;
  }
  if(tab==='shop'){
   const products=JSON.parse(localStorage.getItem('vg_products')||'[]');

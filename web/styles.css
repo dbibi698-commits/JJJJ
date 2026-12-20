@@ -23,3 +23,25 @@ footer{text-align:center;padding:20px}
 button{border-radius:999px;padding:8px 14px;cursor:pointer}
 .chip.on{background:linear-gradient(45deg,#fcaf45,#c13584,#833ab4);color:#fff}
 @media(max-width:640px){.card video{aspect-ratio:9/14}}
+
+/* V8 Liquid Glass menu bar — user-supplied design, VideoGram functions */
+body{padding-bottom:132px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#menu.liquid-glass-nav{position:fixed;left:50%;right:auto;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(94%,760px);height:86px;padding:8px clamp(12px,4vw,35px);border-radius:100px;display:flex;align-items:center;justify-content:space-between;isolation:isolate;z-index:50;color:#fff;background:linear-gradient(145deg,rgba(35,35,45,.72),rgba(10,10,16,.58));border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 2px rgba(255,255,255,.45),inset 0 -2px 5px rgba(255,255,255,.1),0 15px 45px rgba(0,0,0,.55),0 0 25px rgba(150,170,255,.14);backdrop-filter:blur(30px) saturate(180%);-webkit-backdrop-filter:blur(30px) saturate(180%);animation:vgFloat 4s ease-in-out infinite}
+#menu.liquid-glass-nav::before{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(110deg,transparent 20%,rgba(255,255,255,.22) 48%,transparent 75%);background-size:250% 100%;animation:vgShine 6s linear infinite;pointer-events:none;z-index:-1}
+#menu.liquid-glass-nav::after{content:"";position:absolute;inset:-1px;border-radius:inherit;border:1px solid rgba(255,255,255,.14);filter:blur(5px);pointer-events:none}
+#menu .nav-item{flex:0 1 65px;width:65px;height:65px;min-width:48px;border:0;border-radius:50%;display:flex;justify-content:center;align-items:center;position:relative;cursor:pointer;color:rgba(255,255,255,.85);background:transparent;box-shadow:none;transition:transform .4s cubic-bezier(.2,.8,.2,1),background .3s,color .3s;-webkit-tap-highlight-color:transparent}
+#menu .nav-item svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:.4s}
+#menu .nav-item:hover{color:#fff;background:rgba(255,255,255,.09)}
+#menu .nav-item.active{color:#fff;transform:translateY(-5px) scale(1.12);background:rgba(255,255,255,.14);box-shadow:0 0 20px rgba(255,255,255,.16),inset 0 1px 5px rgba(255,255,255,.22)}
+#menu .nav-item.active svg{filter:drop-shadow(0 0 7px #fff);animation:vgIconPop .4s ease}
+#menu .nav-item:active{transform:scale(.85)}
+#menu .nav-item::after{content:"";position:absolute;bottom:-7px;width:5px;height:5px;border-radius:50%;background:#fff;opacity:0;box-shadow:0 0 12px #fff;transition:.3s}
+#menu .nav-item.active::after{opacity:1;transform:scale(1.3)}
+#menu .nav-item:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@keyframes vgFloat{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-7px)}}
+@keyframes vgShine{from{background-position:120% 0}to{background-position:-120% 0}}
+@keyframes vgIconPop{0%{transform:scale(.7)}70%{transform:scale(1.2)}100%{transform:scale(1)}}
+@media(max-width:480px){#menu.liquid-glass-nav{width:94%;height:78px;padding:6px 12px;bottom:calc(10px + env(safe-area-inset-bottom))}#menu .nav-item{width:52px;height:52px}#menu .nav-item svg{width:27px;height:27px}}
+@media(prefers-reduced-motion:reduce){#menu.liquid-glass-nav,#menu.liquid-glass-nav::before,#menu .nav-item.active svg{animation:none}#menu .nav-item{transition:none}}
+body.reduced-motion #menu.liquid-glass-nav,body.reduced-motion #menu.liquid-glass-nav::before,body.reduced-motion #menu .nav-item.active svg{animation:none}

@@ -13,6 +13,8 @@ import android.widget.ImageView
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -643,22 +645,77 @@ class MainActivity : AppCompatActivity() {
         }
         root.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        val nav = row()
-        val tabs = listOf("home" to "🏠 Home", "explore" to "🔍 Explore", "reels" to "🎬 Reels", "upload" to "➕ Upload", "profile" to "👤 Profile")
-        for ((key, label) in tabs) {
-            val b = btn(label) { showMain(key) }
-            if (key == tab) {
-                b.setTypeface(b.typeface, Typeface.BOLD)
-                b.background = GradientDrawable(
-                    GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(Color.rgb(252, 175, 69), Color.rgb(193, 53, 132), Color.rgb(131, 58, 180))
-                ).apply { cornerRadius = dp(18).toFloat() }
-                b.setTextColor(Color.WHITE)
-            }
-            nav.addView(b, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        }
-        root.addView(nav)
+        root.addView(liquidGlassNav(tab))
         setContentView(root)
+    }
+
+    // V8 Liquid Glass menu bar (Android approximation of user-supplied web design)
+    private fun liquidGlassNav(tab: String): View {
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(6), dp(14), dp(14))
+        }
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            elevation = dp(14).toFloat()
+            setPadding(dp(10), dp(8), dp(10), dp(6))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.argb(205, 48, 48, 62), Color.argb(185, 12, 12, 20))
+            ).apply {
+                cornerRadius = dp(44).toFloat()
+                setStroke(dp(1), Color.argb(150, 255, 255, 255))
+            }
+        }
+        // Home / Search / Create / Reels / Profile — existing real tab functions
+        val tabs = listOf(
+            Triple("home", "⌂", "Home"), Triple("explore", "⌕", "Search"),
+            Triple("upload", "＋", "Create"), Triple("reels", "▶", "Reels"),
+            Triple("profile", "◉", "Profile")
+        )
+        for ((key, icon, label) in tabs) {
+            val active = key == tab || (key == "profile" && tab in listOf("settings", "features", "messages", "notifications", "shop", "technical", "live"))
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+            }
+            val b = Button(this).apply {
+                text = icon
+                textSize = 24f
+                isAllCaps = false
+                contentDescription = label
+                setTextColor(if (active) Color.WHITE else Color.argb(215, 255, 255, 255))
+                elevation = if (active) dp(8).toFloat() else 0f
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(if (active) Color.argb(70, 255, 255, 255) else Color.TRANSPARENT)
+                    if (active) setStroke(dp(1), Color.argb(120, 255, 255, 255))
+                }
+                if (active) {
+                    scaleX = 1.12f; scaleY = 1.12f; translationY = -dp(4).toFloat()
+                }
+                setOnClickListener { showMain(key) }
+            }
+            item.addView(b, LinearLayout.LayoutParams(dp(56), dp(52)))
+            item.addView(TextView(this).apply {
+                text = if (active) "•" else " "
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                setShadowLayer(8f, 0f, 0f, Color.WHITE)
+            })
+            nav.addView(item, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        wrap.addView(nav)
+        if (!prefs.getBoolean("reduced_motion", false)) {
+            ObjectAnimator.ofFloat(nav, "translationY", 0f, -dp(5).toFloat(), 0f).apply {
+                duration = 4000
+                repeatCount = ValueAnimator.INFINITE
+                start()
+            }
+        }
+        return wrap
     }
 
     private fun homeView(): View {
