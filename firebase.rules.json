@@ -1,0 +1,62 @@
+{
+  "rules": {
+    "videos": {
+      ".read": true,
+      "$video": {
+        ".write": "auth != null && (!data.exists() || data.child('username').val() === auth.token.email.replace('.', '_'))",
+        ".validate": "newData.hasChildren(['username','caption','videoUrl','type','createdAt']) && newData.child('caption').isString() && newData.child('caption').val().length <= 2200 && newData.child('videoUrl').isString() && newData.child('videoUrl').val().length <= 500"
+      }
+    },
+    "users": {
+      "$uid": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "follows": {
+      "$uid": {
+        ".read": true,
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "likes": {
+      ".read": true,
+      "$postId": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      }
+    },
+    "comments": {
+      ".read": true,
+      "$postId": {
+        "$commentId": {
+          ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['uid','text','createdAt']) && newData.child('text').isString() && newData.child('text').val().length <= 500"
+        }
+      }
+    },
+    "calls": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "$other": {
+      ".read": false,
+      ".write": false
+    },
+    "messages": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "blocks": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "reports": {
+      ".read": false,
+      ".write": "auth != null"
+    }
+  }
+}

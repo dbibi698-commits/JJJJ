@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VideoGram — Video, Reels, Live, Call</title>
+<meta name="description" content="VideoGram: Instagram moto video upload, reels, story, live, audio/video call ar screen sharing platform.">
+<meta name="keywords" content="VideoGram, reels, video upload, live, video call, screen share">
+<link rel="canonical" href="https://videogram.me/">
+<meta property="og:title" content="VideoGram">
+<meta property="og:description" content="Video, Reels, Live, Call — sob ek app e.">
+<meta property="og:url" content="https://videogram.me/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<meta name="google-site-verification" content="YOUR_SEARCH_CONSOLE_VERIFICATION_CODE">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"VideoGram","url":"https://videogram.me/","applicationCategory":"SocialNetworkingApplication"}</script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css"></head>
+<body>
+<header><h1>📸 VideoGram</h1><div>
+<button onclick="show('upload')">➕</button>
+<button onclick="show('notifications')">🔔</button>
+<button onclick="show('messages')">💬</button></div></header>
+<div id="offline" class="banner" hidden>📴 Offline — cached feed dekhaccho <button onclick="syncFeed()">↻ Retry</button></div>
+<div class="ad-slot" data-ad="header">📢 Ad slot — AdSense/Adsterra code ekhane bosbe</div>
+<main id="app"></main>
+<aside class="ad-slot" data-ad="sidebar">📢 Sidebar ad slot</aside>
+<footer><a href="privacy.html">Privacy</a> • <a href="about.html">About</a> • <a href="contact.html">Contact</a> • <a href="terms.html">Terms</a>
+<div class="ad-slot" data-ad="footer">📢 Footer ad slot</div></footer>
+<nav id="menu">
+<button onclick="show('home')">🏠<span>Home</span></button>
+<button onclick="show('explore')">🔍<span>Explore</span></button>
+<button onclick="show('reels')">🎬<span>Reels</span></button>
+<button onclick="show('upload')">➕<span>Upload</span></button>
+<button onclick="show('profile')">👤<span>Profile</span></button>
+</nav>
+<script src="app.js"></script>
+</body></html>
