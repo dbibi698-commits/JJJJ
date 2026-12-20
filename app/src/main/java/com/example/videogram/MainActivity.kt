@@ -70,6 +70,35 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (prefs.getString("username", "").isNullOrBlank()) showLogin() else showMain("home")
+        startFirebaseSync()
+    }
+
+    private fun startFirebaseSync() {
+        if (!FirebaseSync.isConfigured()) return
+        handler.postDelayed(object : Runnable {
+            override fun run() {
+                executor.execute {
+                    val remote = try { FirebaseSync.fetchVideos() } catch (e: Exception) { emptyList() }
+                    if (remote.isNotEmpty()) {
+                        runOnUiThread {
+                            var added = false
+                            for (video in remote) {
+                                val exists = posts.any { it.uri?.toString() == video.videoUrl }
+                                if (!exists) {
+                                    posts.add(0, Post(video.username, video.caption, Uri.parse(video.videoUrl), video.type))
+                                    added = true
+                                }
+                            }
+                            if (added && (currentTab == "home" || currentTab == "reels" || currentTab == "explore")) {
+                                notifications.add(0, "Notun video sync hoyeche")
+                                showMain(currentTab)
+                            }
+                        }
+                    }
+                }
+                handler.postDelayed(this, 4000)
+            }
+        }, 1000)
     }
 
     private fun username(): String = prefs.getString("username", "you") ?: "you"
@@ -226,7 +255,20 @@ class MainActivity : AppCompatActivity() {
             video.setVideoURI(post.uri)
             video.setMediaController(MediaController(this))
             card.addView(video)
-            card.addView(btn("▶ Play") { video.start() })
+            val controls = row()
+            controls.addView(btn("▶ Play") {
+                video.setOnPreparedListener { player ->
+                    player.setVolume(1f, 1f)
+                    player.start()
+                }
+                video.start()
+            })
+            controls.addView(btn("⏸ Pause") { if (video.isPlaying) video.pause() })
+            controls.addView(btn("⏹ Stop") {
+                if (video.isPlaying) video.pause()
+                video.seekTo(0)
+            })
+            card.addView(controls)
         } else {
             card.addView(txt("▦ ${post.type} media", 22f, true))
         }
@@ -388,6 +430,11 @@ class MainActivity : AppCompatActivity() {
                         Thread.sleep(1200); true
                     } else UploadRepository.upload(this, uri, fullCaption)
                 } catch (e: Exception) { false }
+                if (ok && uploadedUri.toString().startsWith("http")) {
+                    try {
+                        FirebaseSync.publishVideo(username(), fullCaption, uploadedUri.toString(), selectedType)
+                    } catch (e: Exception) { }
+                }
                 runOnUiThread {
                     progress.visibility = View.GONE
                     if (ok) {

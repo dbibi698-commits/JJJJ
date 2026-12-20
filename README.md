@@ -23,3 +23,7 @@ Server URL `UploadRepository.kt` te bosale video multipart upload hobe.
 
 ## V3: GitHub Video Store
 `GITHUB_VIDEO_STORE_SETUP.md` dekho. `GitHubStorage.kt` te OWNER/REPO/TOKEN bosale video GitHub repo te upload hobe.
+
+
+## V4: Firebase Sync
+GitHub e video upload, link Firebase Realtime Database diye sob user er kache sync. `FIREBASE_SETUP.md` dekho.
