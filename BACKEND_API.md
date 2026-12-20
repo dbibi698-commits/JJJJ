@@ -1,0 +1,3 @@
+# Backend & API — VideoGram V7
+Real now: Firebase Auth REST, Realtime Database REST (videos/users/follows/likes/comments/messages/blocks/reports/calls/actions), Jitsi WebRTC rooms, GitHub Contents API for small videos (secure token backend needed — never embed token in public app).
+Contracts: versioned `/v1/` planned; idempotency key per upload/message; request validation (username/caption/file type/size); error shape `{error,code,retryable}`; rate limits (auth, upload, comment, report) enforced server-side in production; WebSocket/real-time via Firebase listeners; GraphQL optional future. Download API intentionally OFF (Save = in-app only).

@@ -111,4 +111,14 @@ object Algorithm {
         for (caption in userPostCaptions) score += topicMatch(caption, interests) * 0.5
         return score
     }
+
+    /** V7 controls: diversity, safety eligibility, completion/replay signals. */
+    fun eligible(caption: String, hiddenTopics: Set<String>, blockedAuthor: Boolean): Boolean {
+        if (blockedAuthor) return false
+        return hashtags(caption).intersect(hiddenTopics).isEmpty()
+    }
+    fun diversityBoost(author: String, recentAuthors: List<String>): Double =
+        if (recentAuthors.takeLast(3).contains(author)) -18.0 else 6.0
+    fun completionScore(watchSeconds: Int, durationSeconds: Int): Double =
+        if (durationSeconds <= 0) 0.0 else (watchSeconds.toDouble() / durationSeconds).coerceIn(0.0, 1.5) * 40.0
 }

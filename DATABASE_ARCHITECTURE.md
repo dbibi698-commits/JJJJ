@@ -1,0 +1,3 @@
+# Database Architecture — VideoGram V7
+Collections/nodes: users, profiles, posts/videos, reels, stories, comments, replies, likes, reactions, followers, following, followRequests, savedPosts, collections, messages, conversations, groups, calls, notifications, hashtags, topics, audio, reports, userSettings, privacySettings, sessions, devices, blocks, mutes, restricts, creatorAnalytics, recommendationEvents, searchHistory.
+Now: Firebase RTDB + local cache. Production path: Firestore/PostgreSQL + Redis cache + object storage + search index + CDN, indexing/pagination, backup/restore, retention (stories 24h), migration plan. Rules: firebase.rules.json (publish in console).

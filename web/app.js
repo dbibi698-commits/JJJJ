@@ -105,7 +105,7 @@ function show(tab){
   <label><input type="checkbox" onchange="localStorage.setItem('vg_activity',this.checked?'1':'0')"> Activity status</label>
   <label><input type="checkbox" onchange="localStorage.setItem('vg_read_receipts',this.checked?'1':'0')"> Read receipts</label></p>
   <div class="row"><button onclick="hiddenWords()">Hidden words</button><button onclick="alert('2FA/login activity backend lagbe')">🔐 Security</button><button onclick="alert('Data download request backend lagbe')">⬇️ Download data</button><button onclick="show('settings')">⚙️ Settings</button></div>
-  <p>No admin panel. Real call Jitsi WebRTC diye, simulated call na.</p>`;return;
+  <h3>🛠️ Technical Center V7</h3><div class="row"><button onclick="algoReset()">🧭 Algorithm reset</button><button onclick="dataExport()">⬇️ Download my data</button><button onclick="alert('Permissions: camera/mic/media/notifications only dorkar hole. Bluetooth/contacts/location chaowa hoy na.')">🔐 Permissions</button><button onclick="alert('Network: '+(navigator.onLine?'online':'offline')+' • Data saver local setting')">🌐 Network/Data saver</button></div><p>No admin panel. Real call Jitsi WebRTC diye, simulated call na. E2EE claim na.</p>`;return;
  }
  if(tab==='shop'){
   const products=JSON.parse(localStorage.getItem('vg_products')||'[]');
@@ -196,3 +196,6 @@ function setTheme(t){localStorage.setItem('vg_theme',t);document.body.dataset.th
 function hiddenWords(){const w=prompt('Hidden words comma diye',localStorage.getItem('vg_hidden_words')||'');if(w!==null){localStorage.setItem('vg_hidden_words',w);alert('Hidden words save hoyeche')}}
 function addProduct(){const p=prompt('Product naam + dam');if(!p)return;const products=JSON.parse(localStorage.getItem('vg_products')||'[]');products.push(p);localStorage.setItem('vg_products',JSON.stringify(products));show('shop')}
 function addCart(i){const products=JSON.parse(localStorage.getItem('vg_products')||'[]');cart.push(products[i]);localStorage.setItem('vg_cart',JSON.stringify(cart));show('shop')}
+
+function algoReset(){localStorage.removeItem('vg_interests');interests=new Set();alert('Recommendations reset hoyeche');render()}
+function dataExport(){const data=JSON.stringify({user:store.user,posts:posts.filter(p=>p.username===store.user).length,domain:'murshidsk.me'});navigator.clipboard&&navigator.clipboard.writeText(data);alert('Data JSON copy hoyeche: '+data)}

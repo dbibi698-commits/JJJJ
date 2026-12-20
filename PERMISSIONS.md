@@ -13,8 +13,10 @@
 | FOREGROUND_SERVICE + FOREGROUND_SERVICE_MEDIA_PROJECTION | Screen sharing cholakalin service | Screen share permission flow |
 | WAKE_LOCK | Call/live/video play e screen jaga rakha | Install-time |
 
-**Neoya hoyni:** Contacts, Location, SMS, Call log — karon feature gulo egulo use kore na.
+**Neoya hoyni:** Bluetooth, Nearby, Contacts, Location, SMS, Call log, Biometric, Background location — karon feature gulo egulo use kore na.
 Location tag manual text, tai location permission nai.
 
 Permission na dile: call/live camera-mic chara cholbe na, gallery picker system picker diye
 tobuo kaj korte pare, notification dekhabe na. App crash korbe na, toast/banner dekhabe.
+
+V7: rationale dialog, denial handling, app-settings shortcut, one-time/limited photo access via system picker, VIBRATE + foreground-service camera/mic/media-playback types. Opt-in only: contacts discovery/location/biometric if a future feature truly needs it.

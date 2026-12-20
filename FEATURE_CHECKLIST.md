@@ -140,3 +140,9 @@ Fake seed user/post/engagement sorano hoyeche; real local/Firebase data na thakl
 ### V6 count
 Checklist e ekhon **90+ feature row/sub-feature** audit kora. Sob feature production-real na:
 payment, verified identity, AR effects, licensed music, E2EE, full AI, 2FA/data export er jonno backend/provider lagbe.
+
+## V7 Technical (55–71)
+Technical Center in Settings, permission rationale/denial/settings, algorithm reset/chronological/personalization-pause, AI-assisted local tools with labels, data export JSON, network/data-saver/adaptive quality, EXIF-privacy note, notification channels/background job list. See TECHNICAL_CHECKLIST.md (36-item tracker). No admin, no fake data, no simulated calls, E2EE not claimed.
+
+## LiveKit RTC
+LiveKit Android/Web SDK path, secure JWT token endpoint, PiP/timer/reconnection/history/missed/host-cohost/moderation/adaptive-simulcast docs + backend example. Working fallback Jitsi jotokkhon LiveKit server/token configure na hoy.

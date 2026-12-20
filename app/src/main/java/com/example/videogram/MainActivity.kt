@@ -324,14 +324,71 @@ class MainActivity : AppCompatActivity() {
 
     private fun requestAppPermissions() {
         val wanted = mutableListOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
-        if (Build.VERSION.SDK_INT >= 31) wanted.add(Manifest.permission.BLUETOOTH_CONNECT)
         if (Build.VERSION.SDK_INT >= 33) {
             wanted.add(Manifest.permission.POST_NOTIFICATIONS)
             wanted.add(Manifest.permission.READ_MEDIA_VIDEO)
             wanted.add(Manifest.permission.READ_MEDIA_IMAGES)
         }
         val missing = wanted.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 1001)
+        if (missing.isEmpty()) { toast("Sob dorkari permission on ache"); return }
+        val why = TechnicalEngine.permissions.filter { missing.contains(it.name) }
+            .joinToString("\n") { "• " + it.name.substringAfterLast('.') + ": " + it.why }
+        AlertDialog.Builder(this).setTitle("🔐 Permission keno lagbe?")
+            .setMessage(why + "\n\nBluetooth/contacts/location chaowa hobe na — dorkar nai.")
+            .setPositiveButton("Permission dao") { _, _ -> requestPermissions(missing.toTypedArray(), 1001) }
+            .setNeutralButton("App settings") { _, _ -> startActivity(TechnicalEngine.appSettingsIntent(this)) }
+            .setNegativeButton("Ekhon na", null).show()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != 1001) return
+        val denied = permissions.filterIndexed { i, _ -> grantResults.getOrNull(i) != PackageManager.PERMISSION_GRANTED }
+        if (denied.isEmpty()) toast("Permission on hoyeche")
+        else AlertDialog.Builder(this).setTitle("Permission off ache")
+            .setMessage("Call/live/gallery er jonno permission lagbe. App crash korbe na; pore settings theke on korte parbe.")
+            .setPositiveButton("App settings") { _, _ -> startActivity(TechnicalEngine.appSettingsIntent(this)) }
+            .setNegativeButton("Thik ache", null).show()
+    }
+
+    private fun technicalCenterView(): View {
+        val layout = column()
+        layout.addView(txt("🛠️ VideoGram Technical Center V7", 24f, true))
+        layout.addView(txt("Network: " + TechnicalEngine.networkType(this) + " • Quality: " +
+            TechnicalEngine.adaptiveQuality(this, prefs.getBoolean("data_saver", false)), 15f))
+        layout.addView(btn("🔐 Permissions — rationale/settings") { requestAppPermissions() })
+        layout.addView(btn("⚙️ App permission settings") { startActivity(TechnicalEngine.appSettingsIntent(this)) })
+        layout.addView(btn("🧭 Algorithm reset") {
+            TechnicalEngine.resetRecommendations(prefs); toast("Recommendations reset hoyeche"); showMain("home")
+        })
+        val chrono = Switch(this).apply {
+            text = "🕐 Chronological mode"; isChecked = prefs.getBoolean("chronological", false)
+            setOnCheckedChangeListener { _, c -> prefs.edit().putBoolean("chronological", c).apply(); toast("Chronological: $c") }
+        }; layout.addView(chrono)
+        val pause = Switch(this).apply {
+            text = "⏸️ Personalization pause"; isChecked = prefs.getBoolean("personalization_paused", false)
+            setOnCheckedChangeListener { _, c -> prefs.edit().putBoolean("personalization_paused", c).apply(); toast("Personalization pause: $c") }
+        }; layout.addView(pause)
+        val saver = Switch(this).apply {
+            text = "💾 Data saver / adaptive quality"; isChecked = prefs.getBoolean("data_saver", false)
+            setOnCheckedChangeListener { _, c -> prefs.edit().putBoolean("data_saver", c).apply(); showMain("settings") }
+        }; layout.addView(saver)
+        layout.addView(btn("🤖 AI caption/hashtag (AI-assisted)") {
+            val edit = input("Video topic")
+            AlertDialog.Builder(this).setTitle("AI tools").setView(edit)
+                .setPositiveButton("Banao") { _, _ -> toast(TechnicalEngine.aiCaption(edit.text.toString())) }
+                .setNegativeButton("Cancel", null).show()
+        })
+        layout.addView(btn("⬇️ Download my data (JSON)") {
+            shareLink(TechnicalEngine.exportJson(username(), posts.count { it.username == username() }, interests()), "VideoGram data export")
+        })
+        layout.addView(txt("🔒 Security: TLS, session expiry, input validation. E2EE ekhono properly implemented na — tai E2EE bola hoy na.", 14f))
+        layout.addView(txt("📷 Media: " + TechnicalEngine.stripExifNote() + " • compression, thumbnail, upload retry/queue.", 14f))
+        layout.addView(txt("🔔 Channels: " + TechnicalEngine.notificationChannels.joinToString(", "), 14f))
+        layout.addView(txt("⚙️ Background: " + TechnicalEngine.backgroundJobs.joinToString(", ") + " (WorkManager plan docs e).", 14f))
+        layout.addView(txt("🚫 No admin panel/login. Fake data na. Simulated call na.", 14f, true))
+        layout.addView(btn("← Settings e firo") { showMain("settings") })
+        return scroll(layout)
     }
 
     private fun sanitizeRoom(name: String): String =
@@ -581,6 +638,7 @@ class MainActivity : AppCompatActivity() {
             "shop" -> shopView()
             "settings" -> settingsView()
             "features" -> featureHubView()
+            "technical" -> technicalCenterView()
             else -> homeView()
         }
         root.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -616,7 +674,7 @@ class MainActivity : AppCompatActivity() {
                 chats.containsKey(story), stories.indexOf(story))
         }
         for (story in rankedStories) {
-            storyRow.addView(btn(if (closeFriends.contains(story)) "🟢\n$story" else "⭕\n$story") {
+            storyRow.addView(btn(if (closeFriends.contains(story)) "🟢\n$story" else "⭕ " + story.take(1).uppercase() + "\n$story") {
                 if (story == "Your story") {
                     selectedType = "Story"
                     pickMedia.launch("image/*")
@@ -1446,9 +1504,10 @@ class MainActivity : AppCompatActivity() {
         layout.addView(btn("✨ All Instagram features") { showMain("features") })
         layout.addView(btn("📊 Insights / Professional dashboard") { showMain("profile") })
         layout.addView(btn("⏰ Time limit / 🌐 Language") { toast("Time limit: 1 ghonta • Language: Bangla/English") })
-        layout.addView(btn("🔐 Permissions") { requestAppPermissions(); toast("Camera/mic/notification permission check koro") })
+        layout.addView(btn("🔐 Permissions") { requestAppPermissions() })
+        layout.addView(btn("🛠️ Technical Center V7") { showMain("technical") })
         layout.addView(btn("❓ Help / About VideoGram") {
-            AlertDialog.Builder(this).setTitle("VideoGram V6")
+            AlertDialog.Builder(this).setTitle("VideoGram V7")
                 .setMessage("Instagram moto video app. Call/live/screen share Jitsi diye, video GitHub e, link Firebase diye sync.")
                 .setPositiveButton("OK", null).show()
         })

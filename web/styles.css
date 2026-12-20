@@ -15,3 +15,11 @@ button{box-shadow:0 2px 8px #0001}
 
 .ad-slot{max-width:728px;margin:14px auto;padding:18px;text-align:center;border:1px dashed #c13584;border-radius:14px;color:#888}
 footer{text-align:center;padding:20px}
+
+/* V7 UI polish — original VideoGram branding, reference layout patterns only */
+.card{border-radius:20px;box-shadow:0 6px 24px rgba(0,0,0,.08);padding:14px;margin:12px 0}
+.card video{width:100%;border-radius:16px;background:#000;aspect-ratio:9/12;object-fit:cover}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button{border-radius:999px;padding:8px 14px;cursor:pointer}
+.chip.on{background:linear-gradient(45deg,#fcaf45,#c13584,#833ab4);color:#fff}
+@media(max-width:640px){.card video{aspect-ratio:9/14}}
