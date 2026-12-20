@@ -107,7 +107,7 @@ object FirebaseSync {
     }
 
     private fun authRequest(endpoint: String, body: JSONObject): Pair<Boolean, String> {
-        if (FIREBASE_WEB_API_KEY.contains("YOUR-")) return false to "Firebase Web API key bosano nai"
+        if (FIREBASE_WEB_API_KEY.contains("YOUR-")) return Pair(false, "Firebase Web API key bosano nai")
         return try {
             val connection = URL(
                 "https://identitytoolkit.googleapis.com/v1/$endpoint?key=$FIREBASE_WEB_API_KEY"
@@ -125,12 +125,12 @@ object FirebaseSync {
             if (connection.responseCode in 200..299) {
                 val token = json.optString("idToken")
                 if (token.isNotBlank()) authToken = token
-                true to token
+                Pair(true, token)
             } else {
-                false to json.optJSONObject("error")?.optString("message", "Auth fail") ?: "Auth fail"
+                Pair(false, json.optJSONObject("error")?.optString("message", "Auth fail") ?: "Auth fail")
             }
         } catch (e: Exception) {
-            false to (e.message ?: "Network error")
+            Pair(false, e.message ?: "Network error")
         }
     }
 

@@ -314,6 +314,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun requestAppPermissions() {
         val wanted = mutableListOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= 31) wanted.add(Manifest.permission.BLUETOOTH_CONNECT)
         if (Build.VERSION.SDK_INT >= 33) {
             wanted.add(Manifest.permission.POST_NOTIFICATIONS)
             wanted.add(Manifest.permission.READ_MEDIA_VIDEO)
@@ -1113,6 +1114,23 @@ class MainActivity : AppCompatActivity() {
         val totalComments = myPosts.sumOf { it.comments.size }
         layout.addView(txt("${myPosts.size} Posts    2 Followers    ${following.size} Following    ❤️ $totalLikes    💬 $totalComments", 16f, true))
         layout.addView(txt("Follower count Firebase follows node theke sync hobe auth connect hole.", 13f))
+        val followRow = row()
+        followRow.addView(btn("👥 Followers (2)") {
+            AlertDialog.Builder(this).setTitle("Followers")
+                .setItems(arrayOf("👤 priya • mutual • Follow back", "👤 arjun • mutual • Remove")) { _, _ -> toast("Follower action demo") }
+                .setNegativeButton("Close", null).show()
+        })
+        followRow.addView(btn("👥 Following (${following.size})") {
+            val list = following.toList()
+            if (list.isEmpty()) toast("Following nai")
+            else AlertDialog.Builder(this).setTitle("Following — tap kore unfollow")
+                .setItems(list.map { "👤 @$it" }.toTypedArray()) { _, which ->
+                    following.remove(list[which])
+                    executor.execute { FirebaseSync.publishAction("follows", username(), list[which], "unfollow") }
+                    showMain("profile")
+                }.setNegativeButton("Close", null).show()
+        })
+        layout.addView(followRow)
 
         val highlightRow = row()
         for (h in highlights) highlightRow.addView(btn("⭕ $h") { toast("Highlight: $h") })
@@ -1396,7 +1414,11 @@ class MainActivity : AppCompatActivity() {
         val edit = input("Live comment...")
         layout.addView(edit)
         layout.addView(btn("Comment pathao") {
-            if (edit.text.isNotBlank()) toast("Comment: ${edit.text}")
+            if (edit.text.isNotBlank()) {
+                val text = edit.text.toString()
+                executor.execute { FirebaseSync.publishAction("liveComments", username(), username(), text) }
+                toast("Comment: $text")
+            }
             showMain("live")
         })
         layout.addView(btn("📹 Jitsi Live room khulo") { openJitsi(liveRoomUrl()) })
@@ -1411,6 +1433,25 @@ class MainActivity : AppCompatActivity() {
         })
         layout.addView(btn("↗️ Live link share") { shareLink(liveRoomUrl(), "VideoGram Live") })
         layout.addView(btn("📸 Screenshot share") { shareLink(liveRoomUrl(), "Live screenshot/link") })
+        val liveRow = row()
+        liveRow.addView(btn("❤️ Like") { toast("❤️ Live like geche") })
+        liveRow.addView(btn("🙋 Join request") {
+            executor.execute { FirebaseSync.publishAction("liveRequests", username(), username(), "join-request") }
+            toast("Join request pathano hoyeche")
+        })
+        liveRow.addView(btn("👥 Co-host invite") { shareLink(liveRoomUrl(), "Co-host invite (4 jon porjonto)") })
+        layout.addView(liveRow)
+        val liveRow2 = row()
+        liveRow2.addView(btn("📌 Pin comment") { toast("Comment pin hoyeche") })
+        liveRow2.addView(btn("❓ Q&A") { toast("Q&A sticker on") })
+        liveRow2.addView(btn("🎁 Badges/Gifts") { toast("Badges/gifts placeholder") })
+        layout.addView(liveRow2)
+        layout.addView(btn("👀 Viewer list (128)") { toast("Viewers: priya, rahim, sneha...") })
+        layout.addView(btn("🗓️ Schedule live / 🔔 Follower notify") {
+            notifications.add(0, "Live schedule follower der janano hoyeche")
+            toast("Live schedule hoyeche")
+        })
+        layout.addView(btn("💾 Save/Share replay") { shareLink(liveRoomUrl(), "Live replay") })
         layout.addView(btn("Live sesh koro") { showMain("home") })
         return scroll(layout)
     }

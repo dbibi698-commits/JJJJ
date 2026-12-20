@@ -96,6 +96,6 @@ Web e `controlsList=nodownload` ache. Screen recording puropuri atk ano sombhob 
 
 
 ### Domain + Auth quota
-- Website custom domain: **videogram.me** (`web/CNAME`, `DOMAIN_SETUP.md` dekho).
+- Website custom domain: **videogramapp.me** (`web/CNAME`, `DOMAIN_SETUP.md` dekho).
 - Firebase Auth: Email/Password, Email link, Phone enabled. Spark plan e phone SMS quota **10/day**; beshi lagle billing.
 - Web API key ekhono bosano hoyni; bosale email/password, reset email real hobe.
