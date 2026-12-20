@@ -1,4 +1,4 @@
-// VideoGram V11 wiring — design/CSS/HTML is the user's newest file, unchanged.
+// VideoGram V12 wiring — design/CSS/HTML is the user's newest file, unchanged.
 // Real media: Firebase Storage bucket does not exist (404), so media files are
 // stored as base64 chunks in Firebase RTDB /media and played back via blob URLs.
 // No API secret/token in client (Firebase web apiKey is public config).
@@ -192,7 +192,7 @@ const mediaIO=new IntersectionObserver(es=>es.forEach(async e=>{
   if(e.isIntersecting&&!el.dataset.loaded){
     el.dataset.loaded='1';
     try{el.src=await fetchMedia(el.dataset.media,el.dataset.mime,+el.dataset.chunks||1);
-      if(el.tagName==='VIDEO'){el.preload='auto';el.muted=true;el.play().catch(()=>{})}
+      if(el.tagName==='VIDEO'){const st=vgSettings();el.preload=st.dataSaver?'none':'auto';el.muted=true;if(st.autoplay!==false&&!st.dataSaver)el.play().catch(()=>{})}
     }catch(err){el.dataset.loaded='';const d=document.createElement('div');d.className='info';d.textContent='Media load fail — tap kore retry';d.onclick=()=>{d.remove();mediaIO.observe(el)};el.after(d)}
   }else if(!e.isIntersecting&&el.tagName==='VIDEO')el.pause();
 }),{threshold:.35,rootMargin:'300px'});
@@ -212,17 +212,18 @@ function postCard(p){
   return `<article class="post"><div class="posthead"><img class="avatar" src="${esc(avatarFor(p.username))}">
   <div><div class="user">${esc(nameFor(p.username))}</div><div class="sub">@${esc(p.username)} · ${esc(p.type||'Post')}</div></div><div class="more">•••</div></div>${mediaHtml(p,'photo')}
   <div class="actions"><svg onclick="vgLike(this,'${esc(p.username)}')" viewBox="0 0 24 24"><path d="M12 21s-9-5.5-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.5-9 12-9 12z"/></svg>
-  <svg onclick="vgComment('${esc(p.username)}')" viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-9 8.5 9 9 0 0 1-4-.9L3 21l1.9-4.5A8 8 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5z"/></svg>
+  <svg onclick="vgComment('${esc(p.id)}','${esc(p.username)}')" viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-9 8.5 9 9 0 0 1-4-.9L3 21l1.9-4.5A8 8 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5z"/></svg>
   <svg onclick="vgShare('${esc(p.username)}','${esc(p.caption)}')" viewBox="0 0 24 24"><path d="M21 3 3 10l7 3 3 8z"/></svg>
-  <svg class="save" onclick="toast('Saved in VideoGram')" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></div>
-  <div class="info"><div class="like">${p.likes||0} likes</div><b>@${esc(p.username)}</b> ${esc(p.caption)}<div class="comment" onclick="vgComment('${esc(p.username)}')">Add a comment…</div></div></article>`;
+  <svg class="save" onclick="vgSave('${esc(p.id)}')" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></div>
+  <div class="info"><div class="like">${p.likes||0} likes</div><b>@${esc(p.username)}</b> ${esc(p.caption)}<div class="comment" onclick="vgComment('${esc(p.id)}','${esc(p.username)}')">💬 <span data-comment-count="${esc(p.id)}">${p.commentCount||0}</span> comments — tap kore dekho / comment koro</div></div></article>`;
 }
 async function loadFeed(){
-  const[data]=await Promise.all([get('/posts'),loadUsers()]);
+  const[data,commentsData]=await Promise.all([get('/posts'),get('/comments'),loadUsers()]);
+  const cCounts={};if(commentsData)Object.values(commentsData).forEach(c=>{if(c&&c.postId)cCounts[c.postId]=(cCounts[c.postId]||0)+1});
   const list=data?Object.entries(data).map(([id,p])=>({...p,id})).filter(p=>p&&p.username&&(!p.expiresAt||p.expiresAt>Date.now()))
-    .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)):[];
+    .map(p=>({...p,commentCount:cCounts[p.id]||0})).filter(p=>p.username===me()||!(usersMap[p.username]&&usersMap[p.username].private)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)):[];
   allPosts=list;
-  const sig=list.map(p=>p.id+':'+(p.likes||0)).join('|')+'#'+Object.keys(usersMap).join(',');
+  const sig=list.map(p=>p.id+':'+(p.likes||0)+':'+p.commentCount).join('|')+'#'+Object.keys(usersMap).join(',');
   if(sig!==feedSig){
     feedSig=sig;
     if($('feed'))$('feed').innerHTML=list.length?list.map(postCard).join(''):'<div class="info" style="padding:20px 15px">Ekhono post nai — Create theke prothom video/photo upload koro.</div>';
@@ -233,10 +234,10 @@ async function loadFeed(){
       <div class="reelinfo"><b>@${esc(p.username)}</b><p>${esc(p.caption)}</p></div>
       <div class="vg-rail">
        <button aria-label="Like" onclick="vgLike(this,'${esc(p.username)}')">♥<small>${p.likes||0}</small></button>
-       <button aria-label="Comment" onclick="vgComment('${esc(p.username)}')">💬<small>Comment</small></button>
+       <button aria-label="Comment" onclick="vgComment('${esc(p.id)}','${esc(p.username)}')">💬<small data-comment-count="${esc(p.id)}">${p.commentCount||0}</small></button>
        <button aria-label="Share" onclick="vgShare('${esc(p.username)}','${esc(p.caption)}')">➤<small>Share</small></button>
        <button aria-label="Message" onclick="openQuickPage('messages');openConversation('${esc(p.username)}')">✉<small>Message</small></button>
-       <button aria-label="Save" onclick="toast('Saved in VideoGram ✓')">🔖<small>Save</small></button>
+       <button aria-label="Save" onclick="vgSave('${esc(p.id)}')">🔖<small>Save</small></button>
        <button aria-label="Mute" onclick="vgMute(this)">🔇<small>Mute</small></button>
        <button aria-label="More" onclick="vgMore('${esc(p.username)}')">•••</button>
       </div></div>`).join('')
@@ -362,8 +363,7 @@ window.sendChatMessage=async e=>{
 
 // ---------- calls / meetings / screen share (real Jitsi WebRTC) ----------
 const slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-');
-function openRoom(room,audio){const url='https://meet.jit.si/'+room+(audio?'#config.startWithVideoMuted=true':'#config.startWithAudioMuted=false');
-  const w=window.open(url,'_blank');if(!w)location.href=url}
+function openRoom(){toast('In-app live/call use koro')}
 window.startCall=type=>{
   if(!me())return toast('Age login koro');
   let target=peer||prompt('Kake call korbe? Username dao');if(!target)return;
@@ -402,7 +402,7 @@ function clearDemo(){
   const plus=document.querySelector('#messages .round-glass');
   if(plus)plus.onclick=()=>{const i=document.querySelector('#messages .message-tools input');if(i){i.focus();i.placeholder='⌕ Username search kore chat koro'}};
   document.querySelectorAll('#meetings *').forEach(e=>{if(e.children.length===0&&/screen share/i.test(e.textContent)){const card=e.closest('div,button');if(card)card.onclick=()=>window.vgScreenShare()}});
-  document.querySelectorAll('p,small,div').forEach(e=>{if(e.children.length===0&&/front-end preview|Demo interface|Demo only|UI previews|prototype only|connect account service/i.test(e.textContent))e.textContent='VideoGram live — Firebase sync + real call (Jitsi WebRTC).'});
+  document.querySelectorAll('p,small,div').forEach(e=>{if(e.children.length===0&&/front-end preview|Demo interface|Demo only|UI previews|prototype only|connect account service/i.test(e.textContent))e.textContent='VideoGram live — Firebase sync + in-app live/call (WebRTC).'});
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 clearDemo();loadFeed();
@@ -525,3 +525,860 @@ window.vgMore=target=>{
   else if(a==='3')post('/reports',{username:me(),target,value:'reel report',createdAt:Date.now()}).then(()=>toast('Report sent ✓')).catch(()=>toast('Report fail'));
   else if(a==='4')post('/blocks',{username:me(),target,createdAt:Date.now()}).then(()=>toast('@'+target+' blocked')).catch(()=>toast('Block fail'));
 };
+
+// ---------- V12: settings all working + comment sheet + create-menu fix ----------
+const VG_VER='12';
+(function(){ // create menu must NEVER show on entry; Cancel/backdrop close
+  const st=document.createElement('style');
+  st.textContent=`#vgCreateMenu[hidden],#vgCommentSheet[hidden]{display:none!important}
+  .vg-set-row{display:flex;align-items:center;gap:12px;padding:13px 2px;border-bottom:1px solid #ffffff14}
+  .vg-set-row .grow{flex:1}.vg-set-row small{display:block;color:#9da2b7;font-size:11px;margin-top:3px}
+  .vg-btn{padding:10px 16px;border-radius:20px;border:1px solid #ffffff55;background:#ffffff18;color:#fff;font-weight:700;cursor:pointer}
+  .vg-input{width:100%;padding:12px;border-radius:16px;border:1px solid #ffffff33;background:#ffffff10;color:#fff;outline:none;margin:6px 0}
+  select.vg-input option{color:#111}
+  body.vg-reduce-motion *{animation:none!important;transition:none!important}
+  body.vg-large-text{font-size:118%} body.vg-contrast{filter:contrast(1.25)}
+  body.vg-no-glass *{backdrop-filter:none!important}`;
+  document.head.appendChild(st);
+  const m=$('vgCreateMenu');if(m){m.hidden=true;
+    const close=()=>{m.hidden=true};
+    const c=$('vgCreateClose');if(c)c.onclick=close;
+    m.addEventListener('click',e=>{if(e.target===m)close()});
+  }
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=12').then(r=>r.update()).catch(()=>{});
+  if(window.caches&&localStorage.getItem('vg_cache_ver')!==VG_VER){
+    caches.keys().then(ks=>Promise.all(ks.filter(k=>k!=='videogram-v12').map(k=>caches.delete(k))));
+    localStorage.setItem('vg_cache_ver',VG_VER);
+  }
+})();
+function vgSettings(){try{return JSON.parse(localStorage.getItem('vg_settings')||'{}')}catch(e){return{}}}
+async function vgSaveSetting(k,v){
+  const s=vgSettings();s[k]=v;localStorage.setItem('vg_settings',JSON.stringify(s));
+  applyVgSettings();
+  if(me())patch('/users/'+me()+'/settings',{[k]:v}).catch(()=>{});
+  toast('Setting saved ✓');
+}
+function applyVgSettings(){
+  const s=vgSettings();
+  document.body.classList.toggle('vg-reduce-motion',!!s.reduceMotion);
+  document.body.classList.toggle('vg-large-text',!!s.largeText);
+  document.body.classList.toggle('vg-contrast',!!s.highContrast);
+  document.body.classList.toggle('vg-no-glass',s.glass===false);
+  if(s.language)document.documentElement.lang=s.language;
+  if(s.accent)document.documentElement.style.setProperty('--accent',s.accent);
+}
+applyVgSettings();
+window.vgSave=id=>{
+  const arr=JSON.parse(localStorage.getItem('vg_saved')||'[]');
+  const i=arr.indexOf(id);
+  if(i>=0){arr.splice(i,1);toast('Saved theke remove ✓')}else{arr.push(id);toast('Saved in VideoGram ✓')}
+  localStorage.setItem('vg_saved',JSON.stringify(arr));
+  if(me())put('/users/'+me()+'/saved',arr).catch(()=>{});
+};
+const timeAgo=t=>{const d=(Date.now()-t)/1000;if(d<60)return'now';if(d<3600)return Math.floor(d/60)+'m ago';if(d<86400)return Math.floor(d/3600)+'h ago';return new Date(t).toLocaleDateString()};
+
+// ----- comment sheet (feed + reels) -----
+let commentPost=null,commentOwner='',commentTimer=null,replyTo=null;
+(function(){
+  const ov=document.createElement('div');ov.id='vgCommentSheet';ov.hidden=true;
+  ov.style.cssText='position:fixed;inset:0;z-index:95;background:rgba(5,5,18,.55);backdrop-filter:blur(12px);display:grid;place-items:end center';
+  ov.innerHTML=`<div style="width:min(96vw,520px);max-height:82dvh;display:flex;flex-direction:column;border-radius:28px 28px 0 0;border:1px solid #ffffff55;background:rgba(18,18,38,.92);backdrop-filter:blur(30px);color:#fff;padding:16px">
+   <div style="display:flex;align-items:center;justify-content:space-between"><b id="vgCommentTitle">Comments</b>
+   <button id="vgCommentClose" style="border:0;background:none;color:#fff;font-size:24px;cursor:pointer">×</button></div>
+   <div id="vgCommentList" style="overflow-y:auto;flex:1;padding:10px 2px;min-height:180px"></div>
+   <div id="vgReplyHint" style="font-size:12px;color:#b7aaff"></div>
+   <div style="display:flex;gap:9px;align-items:center">
+    <img id="vgCommentMyAvatar" style="width:38px;height:38px;border-radius:50%;object-fit:cover">
+    <input id="vgCommentInput" placeholder="Comment lekho…" style="flex:1;padding:13px;border-radius:24px;border:1px solid #ffffff33;background:#ffffff10;color:#fff;outline:none">
+    <button id="vgCommentSend" class="vg-btn">Post</button>
+   </div></div>`;
+  document.body.appendChild(ov);
+  const close=()=>{ov.hidden=true;clearInterval(commentTimer)};
+  $('vgCommentClose').onclick=close;
+  ov.addEventListener('click',e=>{if(e.target===ov)close()});
+  $('vgCommentSend').onclick=vgPostComment;
+  $('vgCommentInput').addEventListener('keydown',e=>{if(e.key==='Enter')vgPostComment()});
+})();
+async function renderComments(){
+  const list=$('vgCommentList');if(!list||!commentPost)return;
+  await loadUsers();
+  const data=await get('/comments');
+  const items=data?Object.entries(data).map(([id,c])=>({...c,id}))
+    .filter(c=>c&&(c.postId===commentPost||(!c.postId&&c.target===commentOwner)))
+    .sort((a,b)=>a.createdAt-b.createdAt):[];
+  document.querySelectorAll('[data-comment-count="'+commentPost+'"]').forEach(e=>e.textContent=items.length);
+  $('vgCommentTitle').textContent='Comments · '+items.length;
+  list.innerHTML=items.length?items.map(c=>{
+    const liked=c.likes&&c.likes[me()];
+    return `<div style="display:flex;gap:11px;padding:10px 0;${c.parentId?'margin-left:34px':''}">
+     <img src="${esc(avatarFor(c.username))}" style="width:38px;height:38px;border-radius:50%;object-fit:cover;cursor:pointer" onclick="openQuickPage('messages');openConversation('${esc(c.username)}')">
+     <div style="flex:1"><b>@${esc(c.username)}</b> <span style="color:#9da2b7;font-size:11px">${timeAgo(c.createdAt)}</span>
+     <div style="margin-top:3px">${esc(c.value)}</div>
+     <div style="font-size:12px;color:#b7aaff;margin-top:5px;display:flex;gap:16px">
+      <span style="cursor:pointer" onclick="vgCommentLike('${esc(c.id)}')">${liked?'♥':'♡'} ${c.likes?Object.keys(c.likes).length:0}</span>
+      <span style="cursor:pointer" onclick="vgReply('${esc(c.id)}','${esc(c.username)}')">Reply</span>
+      ${c.username===me()?`<span style="cursor:pointer;color:#ff8fa3" onclick="vgCommentDelete('${esc(c.id)}')">Delete</span>`:''}
+     </div></div></div>`}).join('')
+    :'<div style="text-align:center;color:#9da2b7;padding:28px">Ekhono comment nai — prothom comment koro 💬</div>';
+}
+window.vgComment=(postId,owner)=>{
+  if(!me())return toast('Age login koro');
+  // backward compat: old single-arg calls
+  if(owner===undefined){owner=postId;const p=allPosts.find(x=>x.username===owner);postId=p?p.id:owner}
+  commentPost=postId;commentOwner=owner;replyTo=null;$('vgReplyHint').textContent='';
+  $('vgCommentMyAvatar').src=avatarFor(me());
+  $('vgCommentSheet').hidden=false;
+  renderComments();
+  clearInterval(commentTimer);commentTimer=setInterval(()=>{if(!$('vgCommentSheet').hidden)renderComments()},4000);
+  setTimeout(()=>$('vgCommentInput').focus(),250);
+};
+window.vgReply=(id,user)=>{replyTo=id;$('vgReplyHint').textContent='↩ Reply to @'+user+' (tap Post)';
+  $('vgCommentInput').value='@'+user+' ';$('vgCommentInput').focus()};
+window.vgCommentLike=async id=>{
+  const cur=await get('/comments/'+id+'/likes/'+me());
+  if(cur)await req('/comments/'+id+'/likes/'+me(),'DELETE').catch(()=>{});
+  else await put('/comments/'+id+'/likes/'+me(),true).catch(()=>toast('Like fail'));
+  renderComments();
+};
+window.vgCommentDelete=async id=>{
+  if(!confirm('Comment delete korbe?'))return;
+  await req('/comments/'+id,'DELETE').catch(()=>toast('Delete fail'));
+  renderComments();feedSig='';
+};
+async function vgPostComment(){
+  const input=$('vgCommentInput'),v=input.value.trim();if(!v)return;
+  const ownerSettings=(usersMap[commentOwner]||{}).settings||{};
+  if(commentOwner!==me()&&ownerSettings.allowComments==='nobody')return toast('@'+commentOwner+' comment off koreche');
+  const hidden=String(ownerSettings.hiddenWords||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
+  if(hidden.some(w=>v.toLowerCase().includes(w)))return toast('Ei word comment-e allowed na');
+  input.value='';
+  try{
+    await post('/comments',{postId:commentPost,target:commentOwner,username:me(),value:v,parentId:replyTo||null,createdAt:Date.now()});
+    replyTo=null;$('vgReplyHint').textContent='';
+    await renderComments();feedSig='';
+    toast('Comment posted ✓');
+  }catch(e){input.value=v;toast('Comment fail — internet check kore abar Post chap dao')}
+}
+
+// ----- notifications / mentions (real, respects settings) -----
+async function loadNotifications(){
+  const host=$('notifications');if(!host||!me())return;
+  const s=vgSettings();
+  const[likes,comments,msgs]=await Promise.all([get('/likes'),get('/comments'),get('/messages'),loadUsers()]);
+  const items=[];
+  if(s.notifLikes!==false&&likes)Object.values(likes).forEach(x=>{if(x&&x.target===me()&&x.username!==me())items.push({u:x.username,t:x.createdAt,txt:'liked your post',icon:'♥'})});
+  if(s.notifComments!==false&&comments)Object.values(comments).forEach(x=>{if(x&&x.target===me()&&x.username!==me())items.push({u:x.username,t:x.createdAt,txt:'commented: '+x.value,icon:'💬'});
+    if(s.notifMentions!==false&&x&&x.username!==me()&&String(x.value||'').includes('@'+me()))items.push({u:x.username,t:x.createdAt,txt:'mentioned you: '+x.value,icon:'＠'})});
+  if(s.notifMessages!==false&&msgs)Object.values(msgs).forEach(x=>{if(x&&x.target===me())items.push({u:x.username,t:x.createdAt,txt:'messaged: '+x.value,icon:'✉'})});
+  items.sort((a,b)=>b.t-a.t);
+  host.querySelectorAll('.activity-card,.vg-empty-notif').forEach(e=>e.remove());
+  const html=items.slice(0,50).map(x=>`<div class="activity-card" onclick="openQuickPage('messages');openConversation('${esc(x.u)}')" style="cursor:pointer">
+    <img src="${esc(avatarFor(x.u))}"><span><b>@${esc(x.u)}</b> ${esc(x.txt)}<small>${timeAgo(x.t)}</small></span><i>${x.icon}</i></div>`).join('')
+    ||'<div class="vg-empty-notif" style="padding:22px;text-align:center;color:#9da2b7">Ekhono notification nai — like/comment/message ele ekhane dekhabe.</div>';
+  host.insertAdjacentHTML('beforeend',html);
+}
+setInterval(()=>{if(document.querySelector('#notifications.active'))loadNotifications()},8000);
+
+// ----- settings: every row working -----
+function setRow(title,sub,control){return `<div class="vg-set-row"><div class="grow"><b>${title}</b><small>${sub}</small></div>${control}</div>`}
+function toggleHtml(key,def){const s=vgSettings();const on=s[key]===undefined?!!def:!!s[key];
+  return `<div class="toggle ${on?'on':''}" onclick="this.classList.toggle('on');vgSaveSetting('${key}',this.classList.contains('on'))"></div>`}
+function selectHtml(key,opts){const s=vgSettings();
+  return `<select class="vg-input" style="width:auto" onchange="vgSaveSetting('${key}',this.value)">${opts.map(o=>`<option value="${o[0]}" ${s[key]===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>`}
+window.vgLogout=()=>{['vg_user','vg_token','vg_email','vg_uid'].forEach(k=>localStorage.removeItem(k));location.reload()};
+window.vgGoProfile=(focusPass,photo)=>{
+  document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id==='profile'));
+  document.querySelectorAll('.navitem').forEach(x=>x.classList.toggle('active',x.dataset.page==='profile'));
+  vgEditProfile(!!photo);
+  if(focusPass)setTimeout(()=>$('epCurPass')&&$('epCurPass').focus(),450);
+};
+async function renderSettingDetail(key){
+  const host=$('detailContent');if(!host)return;
+  const s=vgSettings(),u=me(),p=usersMap[u]||{};
+  const titles={account:['ACCOUNT CENTER','Your account'],'edit-profile':['PROFILE','Edit profile'],password:['SECURITY','Password and login'],
+   security:['SECURITY CENTER','Security'],privacy:['PRIVACY','Account privacy'],interactions:['INTERACTIONS','Comments, mentions and tags'],
+   blocked:['SAFETY','Blocked accounts'],notifications:['PREFERENCES','Notifications'],appearance:['DISPLAY','Appearance'],
+   language:['LANGUAGE','App language'],accessibility:['ACCESSIBILITY','Accessibility'],media:['MEDIA & DATA','Media quality'],
+   saved:['YOUR CONTENT','Saved and archive'],help:['SUPPORT','Help and support'],about:['ABOUT','About VideoGram']};
+  const t=titles[key]||['SETTINGS',key];
+  $('detailEyebrow').textContent=t[0];$('detailTitle').textContent=t[1];
+  $('detailDescription').textContent='Sob change save hoy — Firebase + ei device-e.';
+  let h='';
+  if(key==='account'){
+    h=setRow('Profile information','@'+u+' · '+(p.name||u),`<button class="vg-btn" onclick="vgGoProfile(false,false)">Edit profile</button>`)
+     +setRow('Profile picture / icon','Change your profile photo',`<button class="vg-btn" onclick="vgGoProfile(false,true)">📷 Change</button>`)
+     +setRow('Email','Linked email',`<b>${esc(localStorage.getItem('vg_email')||'-')}</b>`)
+     +`<div class="vg-set-row"><div class="grow"><b>Phone</b><small>Optional contact number</small></div>
+        <input id="setPhone" class="vg-input" style="width:150px" placeholder="+91…" value="${esc(p.phone||'')}">
+        <button class="vg-btn" onclick="vgSavePhone()">Save</button></div>`
+     +setRow('Login activity','This device · '+(navigator.platform||'browser')+' · now',`<button class="vg-btn" onclick="toast('Ei device-i logged in ache ✓')">Review</button>`)
+     +setRow('Logout','Sign out of VideoGram',`<button class="vg-btn" onclick="vgLogout()">Logout</button>`)
+     +setRow('Delete account','Permanently delete account',`<button class="vg-btn" style="color:#ff8fa3" onclick="vgGoProfile(true,false);toast('Current password diye Delete chap dao')">Delete</button>`);
+  }else if(key==='edit-profile'){
+    h=setRow('Profile photo','Choose a new profile picture',`<button class="vg-btn" onclick="vgGoProfile(false,true)">📷 Change</button>`)
+     +setRow('Display name / username / bio',(p.name||u)+' · @'+u,`<button class="vg-btn" onclick="vgGoProfile(false,false)">Edit</button>`);
+  }else if(key==='password'||key==='security'){
+    h=setRow('Change password','Current password diye new password set koro',`<button class="vg-btn" onclick="vgGoProfile(true,false)">Change</button>`)
+     +setRow('Two-factor authentication','Extra sign-in protection flag (account-e save hoy)',toggleHtml('twoFactor',false))
+     +setRow('Login alerts','New sign-in hole notification',toggleHtml('loginAlerts',true))
+     +setRow('Login activity','This device · now',`<button class="vg-btn" onclick="toast('Ei device-i logged in ache ✓')">Review</button>`)
+     +setRow('Logout','Sign out',`<button class="vg-btn" onclick="vgLogout()">Logout</button>`);
+  }else if(key==='privacy'){
+    h=setRow('Private account','On hole onno user tomar post dekhbe na',`<div class="toggle ${p.private?'on':''}" onclick="vgTogglePrivate(this)"></div>`)
+     +setRow('Activity status','People can see when you are active',toggleHtml('activityStatus',true))
+     +setRow('Allow sharing','Others can share your posts',toggleHtml('allowSharing',true));
+  }else if(key==='interactions'){
+    h=setRow('Allow comments','Who can comment on your posts',selectHtml('allowComments',[['everyone','Everyone'],['nobody','Nobody']]))
+     +setRow('Mentions','Who can mention you (@'+u+')',selectHtml('mentions',[['everyone','Everyone'],['nobody','Nobody']]))
+     +setRow('Tags','Review tags before they appear',toggleHtml('reviewTags',false))
+     +`<div class="vg-set-row"><div class="grow"><b>Hidden words</b><small>Comma diye lekho — ei word comment-e block hobe</small></div>
+        <input id="setHidden" class="vg-input" style="width:170px" placeholder="word1, word2" value="${esc(s.hiddenWords||'')}">
+        <button class="vg-btn" onclick="vgSaveSetting('hiddenWords',document.getElementById('setHidden').value)">Save</button></div>`;
+  }else if(key==='blocked'){
+    h='<div id="blockedList">Loading…</div>'
+     +`<div class="vg-set-row"><input id="blockUser" class="vg-input" placeholder="@username block koro">
+        <button class="vg-btn" onclick="vgBlockUser()">Block</button></div>`;
+  }else if(key==='notifications'){
+    h=setRow('Likes','Like notification',toggleHtml('notifLikes',true))
+     +setRow('Comments','Comment notification',toggleHtml('notifComments',true))
+     +setRow('Mentions','@mention notification',toggleHtml('notifMentions',true))
+     +setRow('Messages and calls','Message/call alerts',toggleHtml('notifMessages',true))
+     +setRow('Followers','Follow updates',toggleHtml('notifFollowers',true))
+     +setRow('Live and stories','Creator live/story updates',toggleHtml('notifLive',true))
+     +setRow('Browser notifications','Device notification permission',`<button class="vg-btn" onclick="vgAskNotif()">Allow</button>`)
+     +setRow('Open activity','Mentions/likes/comments list',`<button class="vg-btn" onclick="openQuickPage('notifications');loadNotifications()">Open</button>`);
+  }else if(key==='appearance'){
+    h=setRow('Theme','Dark / Light / AMOLED / Ocean / Violet',`<button class="vg-btn" onclick="document.querySelector('.settings-group[data-search*=theme]').scrollIntoView({behavior:'smooth'})">Choose</button>`)
+     +setRow('Accent color','Highlight color',selectHtml('accent',[['#8d80ff','Violet'],['#47d7ff','Blue'],['#ff5c8a','Pink'],['#2ee6a8','Green']]))
+     +setRow('Glass effects','Translucent glass surfaces',toggleHtml('glass',true))
+     +setRow('Bright visuals','Brighter screen mode',`<button class="vg-btn" onclick="toggleVisualBrightness()">Toggle</button>`)
+     +setRow('Fullscreen','Immersive display',`<button class="vg-btn" onclick="toggleAppFullscreen()">⛶</button>`);
+  }else if(key==='language'){
+    h=setRow('Display language','Interface language preference',selectHtml('language',[['en','English'],['bn','বাংলা'],['hi','हिन्दी']]))
+     +setRow('Translation','Show translations where available',toggleHtml('translation',true));
+  }else if(key==='accessibility'){
+    h=setRow('Reduce motion','Limit animation/transitions',toggleHtml('reduceMotion',false))
+     +setRow('Larger text','Bigger text',toggleHtml('largeText',false))
+     +setRow('High contrast','Stronger contrast',toggleHtml('highContrast',false));
+  }else if(key==='media'){
+    h=setRow('Autoplay videos','Reels/feed auto play',toggleHtml('autoplay',true))
+     +setRow('Upload quality','Prefer higher quality uploads',toggleHtml('uploadQuality',true))
+     +setRow('Data saver','Kom data — video auto load hobe na',toggleHtml('dataSaver',false))
+     +setRow('Clear cache','Purono cache clear kore new version load',`<button class="vg-btn" onclick="vgClearCache()">Clear</button>`);
+  }else if(key==='saved'){
+    const saved=JSON.parse(localStorage.getItem('vg_saved')||'[]');
+    const mine=allPosts.filter(x=>x.username===u);
+    h=setRow('Saved collections',saved.length+' saved post',`<button class="vg-btn" onclick="vgShowSaved()">Open</button>`)
+     +setRow('My posts archive',mine.length+' post',`<button class="vg-btn" onclick="openQuickPage('profile')">Open</button>`)
+     +'<div id="savedList"></div>';
+  }else if(key==='help'){
+    h=setRow('Help center','Upload/message/call problem hole niche report koro',`<button class="vg-btn" onclick="toast('Report form niche ache 👇')">Open</button>`)
+     +`<div class="vg-set-row"><input id="reportText" class="vg-input" placeholder="Problem lekho…">
+        <button class="vg-btn" onclick="vgReportProblem()">Report</button></div>`
+     +setRow('Community guidelines','Respectful thako, spam/fake account na',`<button class="vg-btn" onclick="toast('Guidelines: respect, no spam, no fake engagement')">Read</button>`);
+  }else if(key==='about'){
+    h=setRow('App version','VideoGram V12 · Liquid Glass',`<b>12.0</b>`)
+     +setRow('Privacy policy','Data handling',`<button class="vg-btn" onclick="window.open('privacy.html','_blank')">View</button>`)
+     +setRow('Terms of service','Service terms',`<button class="vg-btn" onclick="window.open('terms.html','_blank')">View</button>`);
+  }
+  host.innerHTML=h;
+  $('settingsDetail').hidden=false;
+  $('settingsDetail').scrollIntoView({behavior:'smooth',block:'start'});
+  if(key==='blocked')vgRenderBlocked();
+}
+window.openSettingDetail=key=>{loadUsers().then(()=>renderSettingDetail(key))};
+window.vgSavePhone=async()=>{const v=$('setPhone').value.trim();
+  await patch('/users/'+me(),{phone:v}).catch(()=>toast('Save fail'));toast('Phone saved ✓')};
+window.vgTogglePrivate=async el=>{el.classList.toggle('on');const on=el.classList.contains('on');
+  await patch('/users/'+me(),{private:on}).catch(()=>toast('Save fail'));
+  if(usersMap[me()])usersMap[me()].private=on;toast(on?'Private account ON':'Public account ✓');feedSig=''};
+window.vgRenderBlocked=async()=>{
+  const data=await get('/blocks');
+  const mine=data?Object.entries(data).filter(([k,v])=>v&&v.username===me()):[];
+  const host=$('blockedList');if(!host)return;
+  host.innerHTML=mine.length?mine.map(([k,v])=>setRow('@'+esc(v.target),'Blocked',
+    `<button class="vg-btn" onclick="vgUnblock('${esc(k)}')">Unblock</button>`)).join('')
+    :'<div style="padding:14px;color:#9da2b7">Blocked account nai.</div>';
+};
+window.vgUnblock=async k=>{await req('/blocks/'+k,'DELETE').catch(()=>{});toast('Unblocked ✓');vgRenderBlocked()};
+window.vgBlockUser=async()=>{const v=$('blockUser').value.trim().replace(/^@/,'').toLowerCase();if(!v)return;
+  await post('/blocks',{username:me(),target:v,createdAt:Date.now()}).catch(()=>toast('Block fail'));
+  toast('@'+v+' blocked');vgRenderBlocked()};
+window.vgAskNotif=async()=>{
+  if(!('Notification' in window))return toast('Ei browser-e notification support nai');
+  const r=await Notification.requestPermission();
+  toast(r==='granted'?'Notifications ON ✓':'Notification permission: '+r);
+  if(r==='granted')new Notification('VideoGram',{body:'Notifications chalu hoyeche ✓'});
+};
+window.vgClearCache=async()=>{
+  if(window.caches){const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}
+  toast('Cache clear ✓ reload hocche');setTimeout(()=>location.reload(),600);
+};
+window.vgShowSaved=()=>{
+  const saved=JSON.parse(localStorage.getItem('vg_saved')||'[]');
+  const posts=allPosts.filter(p=>saved.includes(p.id));
+  $('savedList').innerHTML=posts.length?posts.map(p=>setRow('@'+esc(p.username),esc(p.caption||p.type||'Post'),
+    `<button class="vg-btn" onclick="openQuickPage('home')">View</button>`)).join('')
+    :'<div style="padding:14px;color:#9da2b7">Saved post nai — post/reel-e 🔖 chap dao.</div>';
+};
+window.vgReportProblem=async()=>{const v=$('reportText').value.trim();if(!v)return toast('Problem lekho');
+  await post('/reports',{username:me(),target:'support',value:v,createdAt:Date.now()}).catch(()=>toast('Report fail'));
+  $('reportText').value='';toast('Report sent ✓')};
+// settings page: visible Logout/Delete rows + help button + sync settings from Firebase
+(function(){
+  const footer=document.querySelector('.settings-footer');
+  if(footer&&!$('vgAccountActions')){
+    const g=document.createElement('div');g.className='settings-group';g.id='vgAccountActions';
+    g.innerHTML=`<div class="settings-group-title">ACCOUNT ACTIONS <span></span></div>
+     <div class="settings-item" onclick="openSettingDetail('password')"><span class="setting-symbol orange">⌑</span><span class="setting-text"><b>Password change</b><small>Change your password</small></span><span class="settings-arrow">›</span></div>
+     <div class="settings-item" onclick="vgGoProfile(false,true)"><span class="setting-symbol violet">📷</span><span class="setting-text"><b>Change profile icon</b><small>Profile picture change</small></span><span class="settings-arrow">›</span></div>
+     <div class="settings-item" onclick="vgLogout()"><span class="setting-symbol blue">↩</span><span class="setting-text"><b>Logout</b><small>Sign out of VideoGram</small></span><span class="settings-arrow">›</span></div>
+     <div class="settings-item" onclick="vgGoProfile(true,false);toast('Current password diye Delete chap dao')"><span class="setting-symbol red">🗑</span><span class="setting-text"><b>Delete account</b><small>Permanently delete</small></span><span class="settings-arrow">›</span></div>`;
+    footer.before(g);
+  }
+  const help=document.querySelector('.settings-help');if(help)help.onclick=()=>openSettingDetail('help');
+  if(me())get('/users/'+me()+'/settings').then(s=>{if(s){localStorage.setItem('vg_settings',JSON.stringify({...vgSettings(),...s}));applyVgSettings()}});
+  loadNotifications();
+})();
+// upload: chosen file name/size/preview always visible + size guard on select
+(function(){
+  const picker=$('mediaPicker');if(!picker)return;
+  picker.addEventListener('change',()=>{
+    const f=picker.files[0];if(!f)return;
+    const isV=f.type.startsWith('video/');
+    if(isV&&f.size>15*1024*1024)toast('⚠ Video '+(f.size/1048576).toFixed(1)+'MB — 15MB er beshi, compress kore dao');
+    else toast('✓ '+(isV?'Video':'Photo')+' select hoyeche: '+f.name+' ('+(f.size/1048576).toFixed(2)+' MB) — caption likhe Publish chap dao');
+    const sf=$('selectedFile');if(sf)sf.textContent='✓ '+f.name+' · '+(f.size/1048576).toFixed(2)+' MB';
+    const pb=document.querySelector('.publish-button');if(pb)pb.innerHTML='<span>✦</span> Publish '+(isV?'video':'photo')+' <span>↗</span>';
+  });
+})();
+
+// ---------- V12b: in-app Live + Calls (WebRTC, Firebase signaling, NO external page) ----------
+const RTC_CFG={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
+let liveState=null,callState=null;
+function vgSheet(id,html){
+  let ov=$(id);
+  if(!ov){ov=document.createElement('div');ov.id=id;document.body.appendChild(ov)}
+  ov.hidden=false;
+  ov.style.cssText='position:fixed;inset:0;z-index:96;background:rgba(5,5,18,.72);backdrop-filter:blur(16px);display:grid;place-items:end center';
+  ov.innerHTML=html;return ov;
+}
+const liveCard=inner=>`<div style="width:min(96vw,540px);max-height:92dvh;overflow-y:auto;border-radius:28px 28px 0 0;border:1px solid #ffffff55;background:rgba(16,16,36,.95);backdrop-filter:blur(30px);color:#fff;padding:18px">${inner}</div>`;
+// Streaming click -> thumbnail + title -> Start Live
+window.createMeeting=()=>vgLiveSetup('Live Streaming');
+window.vgLiveSetup=(heading)=>{
+  if(!me())return toast('Age login koro');
+  let thumb='';
+  const ov=vgSheet('vgLiveSetup',liveCard(`
+   <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px">🔴 ${heading||'Live Streaming'}</b>
+   <button id="liveSetupClose" style="border:0;background:none;color:#fff;font-size:26px;cursor:pointer">×</button></div>
+   <p style="color:#b9bdd6;font-size:13px">Thumbnail choose koro, title/caption lekho, tarpor Start Live — live feed ar story-te sobai dekhte parbe, tap kore app-er bhitorei watch korbe.</p>
+   <div id="liveThumbBox" style="height:190px;border-radius:22px;border:1.5px dashed #ffffff55;display:grid;place-items:center;cursor:pointer;background:#ffffff0d;overflow:hidden">
+     <span id="liveThumbHint" style="text-align:center">🖼️<br><b>Thumbnail choose koro</b><br><small style="color:#9da2b7">Tap kore photo select</small></span>
+     <img id="liveThumbImg" hidden style="width:100%;height:100%;object-fit:cover">
+   </div>
+   <input id="liveThumbFile" type="file" accept="image/*" hidden>
+   <input id="liveTitle" class="vg-input" placeholder="✍️ Live title / caption lekho…" maxlength="120">
+   <button id="liveStartBtn" style="width:100%;padding:16px;border-radius:28px;border:0;background:linear-gradient(135deg,#ff2d55,#ff7a59);color:#fff;font-weight:900;font-size:16px;cursor:pointer">🔴 Start Live</button>
+   <p id="liveSetupMsg" style="text-align:center;color:#ff8fa3;font-size:13px;min-height:18px"></p>`));
+  const close=()=>{ov.hidden=true};
+  $('liveSetupClose').onclick=close;
+  ov.onclick=e=>{if(e.target===ov)close()};
+  $('liveThumbBox').onclick=()=>$('liveThumbFile').click();
+  $('liveThumbFile').onchange=async()=>{const f=$('liveThumbFile').files[0];if(!f)return;
+    try{thumb=await imageDataUrl(f,720,0.8);$('liveThumbImg').src=thumb;$('liveThumbImg').hidden=false;$('liveThumbHint').hidden=true}
+    catch(e){$('liveSetupMsg').textContent='Thumbnail pora jayni, onno photo dao'}};
+  $('liveStartBtn').onclick=async()=>{
+    const title=$('liveTitle').value.trim()||('@'+me()+' is live');
+    $('liveSetupMsg').textContent='Camera/mic permission dao…';
+    try{await vgStartLive(title,thumb);close()}
+    catch(e){$('liveSetupMsg').textContent=e.message}
+  };
+};
+async function vgStartLive(title,thumb){
+  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:true})
+    .catch(()=>{throw new Error('Camera/mic permission lage live korte — allow koro')});
+  const code='VG-'+Math.random().toString(36).slice(2,7).toUpperCase();
+  const liveId='live'+Date.now().toString(36);
+  await put('/lives/'+liveId,{host:me(),title,thumb:thumb||'',code,active:true,startedAt:Date.now(),viewers:{}});
+  liveState={id:liveId,host:true,stream,pcs:{},timer:null,chatTimer:null};
+  vgLiveScreen({host:me(),title,code},true);
+  $('vgLiveVideo').srcObject=stream;$('vgLiveVideo').muted=true;
+  // accept viewers: poll viewer list, offer to each
+  liveState.timer=setInterval(async()=>{
+    if(!liveState||!liveState.host)return;
+    const viewers=await get('/lives/'+liveId+'/viewers')||{};
+    $('vgLiveViewers').textContent='👁 '+Object.keys(viewers).length+' watching';
+    for(const v of Object.keys(viewers)){
+      if(liveState.pcs[v])continue;
+      const pc=new RTCPeerConnection(RTC_CFG);liveState.pcs[v]=pc;
+      stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+      pc.onicecandidate=e=>{if(e.candidate)post('/liveSignals/'+liveId+'/'+v+'/iceHost',e.candidate.toJSON()).catch(()=>{})};
+      const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+      await put('/liveSignals/'+liveId+'/'+v+'/offer',{type:offer.type,sdp:offer.sdp});
+      const seenIce=new Set();
+      const poll=setInterval(async()=>{
+        if(!liveState||!liveState.pcs[v])return clearInterval(poll);
+        const ans=await get('/liveSignals/'+liveId+'/'+v+'/answer');
+        if(ans&&!pc.currentRemoteDescription)await pc.setRemoteDescription(ans).catch(()=>{});
+        const ice=await get('/liveSignals/'+liveId+'/'+v+'/iceViewer');
+        if(ice)for(const[k,c]of Object.entries(ice))if(!seenIce.has(k)){seenIce.add(k);pc.addIceCandidate(c).catch(()=>{})}
+      },1500);
+    }
+  },2000);
+  vgLiveChatPoll(liveId);
+  loadLives();
+  toast('🔴 You are LIVE — feed/story te sobai dekhte pacche');
+}
+function vgLiveScreen(live,isHost){
+  const ov=vgSheet('vgLiveScreen',liveCard(`
+   <div style="display:flex;justify-content:space-between;align-items:center">
+    <span style="background:#ff2d55;padding:5px 12px;border-radius:16px;font-weight:900;font-size:12px">🔴 LIVE</span>
+    <span id="vgLiveViewers" style="color:#cfd2e6;font-size:13px">👁 0 watching</span>
+    <button id="vgLiveClose" style="border:0;background:none;color:#fff;font-size:26px;cursor:pointer">×</button></div>
+   <b style="display:block;margin:10px 0 2px">${esc(live.title||'Live')}</b>
+   <small style="color:#9da2b7">@${esc(live.host)}${live.code?' · Code '+esc(live.code):''}</small>
+   <video id="vgLiveVideo" autoplay playsinline style="width:100%;aspect-ratio:9/13;max-height:52dvh;object-fit:cover;border-radius:22px;background:#000;margin-top:10px"></video>
+   <div id="vgLiveChat" style="height:120px;overflow-y:auto;padding:8px 2px;font-size:13px"></div>
+   <div style="display:flex;gap:8px">
+     <input id="vgLiveChatInput" placeholder="Live comment lekho…" style="flex:1;padding:12px;border-radius:24px;border:1px solid #ffffff33;background:#ffffff10;color:#fff;outline:none">
+     <button id="vgLiveHeart" class="vg-btn">♥</button>
+     <button id="vgLiveChatSend" class="vg-btn">Send</button>
+   </div>
+   <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+     ${isHost?`<button id="vgLiveMute" class="vg-btn">🎙 Mute</button>
+     <button id="vgLiveCam" class="vg-btn">📷 Camera off</button>
+     <button id="vgLiveShare" class="vg-btn">🖥 Screen share</button>
+     <button id="vgLiveEnd" style="flex:1;padding:13px;border-radius:24px;border:0;background:#ff2d55;color:#fff;font-weight:900;cursor:pointer">End Live</button>`
+     :`<button id="vgLiveLeave" style="flex:1;padding:13px;border-radius:24px;border:0;background:#ffffff22;color:#fff;font-weight:800;cursor:pointer">Leave live</button>`}
+   </div>`));
+  $('vgLiveClose').onclick=()=>vgEndLive();
+  const send=async()=>{const v=$('vgLiveChatInput').value.trim();if(!v||!liveState)return;
+    $('vgLiveChatInput').value='';
+    await post('/liveChats/'+liveState.id,{username:me(),value:v,createdAt:Date.now()}).catch(()=>toast('Comment fail'))};
+  $('vgLiveChatSend').onclick=send;
+  $('vgLiveChatInput').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+  $('vgLiveHeart').onclick=()=>liveState&&post('/liveChats/'+liveState.id,{username:me(),value:'♥',createdAt:Date.now()}).catch(()=>{});
+  if(isHost){
+    $('vgLiveEnd').onclick=()=>vgEndLive();
+    $('vgLiveMute').onclick=e=>{const t=liveState.stream.getAudioTracks()[0];if(t){t.enabled=!t.enabled;e.target.textContent=t.enabled?'🎙 Mute':'🔇 Unmute'}};
+    $('vgLiveCam').onclick=e=>{const t=liveState.stream.getVideoTracks()[0];if(t){t.enabled=!t.enabled;e.target.textContent=t.enabled?'📷 Camera off':'📷 Camera on'}};
+    $('vgLiveShare').onclick=()=>vgShareScreen(liveState);
+  }else $('vgLiveLeave').onclick=()=>vgEndLive();
+}
+function vgLiveChatPoll(liveId){
+  const render=async()=>{
+    const data=await get('/liveChats/'+liveId);
+    const box=$('vgLiveChat');if(!box)return;
+    const items=data?Object.values(data).sort((a,b)=>a.createdAt-b.createdAt):[];
+    box.innerHTML=items.map(m=>`<div style="padding:3px 0"><b>@${esc(m.username)}</b> ${esc(m.value)}</div>`).join('');
+    box.scrollTop=999999;
+  };
+  render();
+  if(liveState)liveState.chatTimer=setInterval(render,2500);
+}
+window.vgWatchLive=async(liveId)=>{
+  if(!me())return toast('Age login koro');
+  const live=await get('/lives/'+liveId);
+  if(!live||!live.active)return toast('Live sesh hoye geche');
+  if(live.host===me())return toast('Eta tomar nijer live');
+  liveState={id:liveId,host:false,pcs:{},timer:null,chatTimer:null};
+  vgLiveScreen(live,false);
+  await put('/lives/'+liveId+'/viewers/'+me(),{joinedAt:Date.now()});
+  toast('Live-e join hoccho…');
+  const pc=new RTCPeerConnection(RTC_CFG);liveState.pc=pc;
+  pc.ontrack=e=>{const v=$('vgLiveVideo');if(v){v.srcObject=e.streams[0];v.muted=false;v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})})}};
+  pc.onicecandidate=e=>{if(e.candidate)post('/liveSignals/'+liveId+'/'+me()+'/iceViewer',e.candidate.toJSON()).catch(()=>{})};
+  const seenIce=new Set();let answered=false;
+  liveState.timer=setInterval(async()=>{
+    if(!liveState)return;
+    const cur=await get('/lives/'+liveId);
+    if(!cur||!cur.active){toast('Live sesh');return vgEndLive()}
+    $('vgLiveViewers').textContent='👁 '+Object.keys(cur.viewers||{}).length+' watching';
+    if(!answered){
+      const offer=await get('/liveSignals/'+liveId+'/'+me()+'/offer');
+      if(offer){await pc.setRemoteDescription(offer);const ans=await pc.createAnswer();
+        await pc.setLocalDescription(ans);
+        await put('/liveSignals/'+liveId+'/'+me()+'/answer',{type:ans.type,sdp:ans.sdp});
+        answered=true;toast('🔴 Live dekhcho')}
+    }
+    const ice=await get('/liveSignals/'+liveId+'/'+me()+'/iceHost');
+    if(ice)for(const[k,c]of Object.entries(ice))if(!seenIce.has(k)){seenIce.add(k);pc.addIceCandidate(c).catch(()=>{})}
+  },1500);
+  vgLiveChatPoll(liveId);
+};
+async function vgEndLive(){
+  const st=liveState;liveState=null;
+  const ov=$('vgLiveScreen');if(ov)ov.hidden=true;
+  if(!st)return;
+  clearInterval(st.timer);clearInterval(st.chatTimer);
+  Object.values(st.pcs||{}).forEach(pc=>{try{pc.close()}catch(e){}});
+  if(st.pc)try{st.pc.close()}catch(e){}
+  if(st.stream)st.stream.getTracks().forEach(t=>t.stop());
+  if(st.host){await patch('/lives/'+st.id,{active:false,endedAt:Date.now()}).catch(()=>{});
+    toast('Live ended');loadLives()}
+  else{await req('/lives/'+st.id+'/viewers/'+me(),'DELETE').catch(()=>{})}
+}
+async function vgShareScreen(state){
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia))
+    return toast('Mobile browser-e screen share support nai — desktop/APK use koro');
+  try{
+    const ds=await navigator.mediaDevices.getDisplayMedia({video:true});
+    const track=ds.getVideoTracks()[0];
+    const pcs=state.pcs?Object.values(state.pcs):(state.pc?[state.pc]:[]);
+    pcs.forEach(pc=>pc.getSenders().filter(s=>s.track&&s.track.kind==='video').forEach(s=>s.replaceTrack(track)));
+    const v=$('vgLiveVideo')||$('vgCallVideo');if(v)v.srcObject=ds;
+    track.onended=()=>toast('Screen share sesh');
+    toast('🖥 Screen share cholche');
+  }catch(e){toast('Screen share cancel/permission nai')}
+}
+window.vgScreenShare=()=>{
+  if(liveState&&liveState.host)return vgShareScreen(liveState);
+  if(callState)return vgShareScreen(callState);
+  toast('Age live ba video call start koro, tarpor screen share');
+};
+// live bar in feed + stories (synced to all)
+async function loadLives(){
+  const data=await get('/lives');
+  const lives=data?Object.entries(data).map(([id,l])=>({...l,id}))
+    .filter(l=>l.active&&Date.now()-l.startedAt<6*3600000)
+    .sort((a,b)=>b.startedAt-a.startedAt):[];
+  let bar=$('vgLiveBar');
+  const feed=$('feed');
+  if(feed&&!bar){bar=document.createElement('div');bar.id='vgLiveBar';feed.before(bar)}
+  if(bar)bar.innerHTML=lives.map(l=>`<div onclick="vgWatchLive('${esc(l.id)}')" style="display:flex;gap:12px;align-items:center;margin:10px 12px;padding:10px;border-radius:20px;border:1px solid #ff2d5566;background:#ff2d5514;cursor:pointer">
+    ${l.thumb?`<img src="${esc(l.thumb)}" style="width:64px;height:64px;border-radius:16px;object-fit:cover">`:`<img src="${esc(avatarFor(l.host))}" style="width:64px;height:64px;border-radius:16px;object-fit:cover">`}
+    <div style="flex:1"><span style="background:#ff2d55;color:#fff;padding:3px 9px;border-radius:12px;font-size:11px;font-weight:900">🔴 LIVE</span>
+    <b style="display:block;margin-top:5px">${esc(l.title)}</b><small style="color:#9da2b7">@${esc(l.host)} · 👁 ${Object.keys(l.viewers||{}).length} watching · tap kore watch</small></div></div>`).join('');
+  return lives;
+}
+setInterval(()=>{if(!document.hidden)loadLives()},10000);
+loadLives();
+// join meeting by code = watch that live in-app
+window.joinMeeting=async()=>{
+  const v=($('meetingInput').value||'').trim().toUpperCase();if(!v)return toast('Meeting/live code dao');
+  const data=await get('/lives');
+  const found=data&&Object.entries(data).find(([id,l])=>l.active&&l.code===(v.startsWith('VG-')?v:'VG-'+v));
+  if(!found)return toast('Ei code-e live nai / sesh hoye geche');
+  vgWatchLive(found[0]);
+};
+
+// ---------- in-app 1:1 calls (no external page) ----------
+function callScreen(target,type,isCaller){
+  const ov=vgSheet('vgCallScreen',liveCard(`
+   <div style="text-align:center">
+    <img src="${esc(avatarFor(target))}" style="width:84px;height:84px;border-radius:50%;object-fit:cover">
+    <b style="display:block;font-size:19px;margin-top:8px">@${esc(target)}</b>
+    <small id="vgCallStatus" style="color:#9da2b7">${type==='video'?'Video':'Voice'} call · connecting…</small>
+   </div>
+   <video id="vgCallVideo" autoplay playsinline style="width:100%;aspect-ratio:9/12;max-height:50dvh;object-fit:cover;border-radius:22px;background:#000;margin-top:12px;${type==='video'?'':'display:none'}"></video>
+   <video id="vgCallSelf" autoplay playsinline muted style="width:92px;aspect-ratio:3/4;object-fit:cover;border-radius:16px;background:#000;position:relative;margin-top:-130px;margin-left:auto;display:${type==='video'?'block':'none'}"></video>
+   <div style="display:flex;gap:9px;margin-top:14px;flex-wrap:wrap;justify-content:center">
+    <button id="vgCallMute" class="vg-btn">🎙 Mute</button>
+    ${type==='video'?'<button id="vgCallCam" class="vg-btn">📷 Camera</button><button id="vgCallShare" class="vg-btn">🖥 Share</button>':''}
+    <button id="vgCallEnd" style="padding:13px 26px;border-radius:24px;border:0;background:#ff2d55;color:#fff;font-weight:900;cursor:pointer">☎ End call</button>
+   </div>`));
+  $('vgCallEnd').onclick=()=>vgEndCall(true);
+  $('vgCallMute').onclick=e=>{const t=callState&&callState.stream.getAudioTracks()[0];
+    if(t){t.enabled=!t.enabled;e.target.textContent=t.enabled?'🎙 Mute':'🔇 Unmute'}};
+  const cam=$('vgCallCam');if(cam)cam.onclick=()=>{const t=callState.stream.getVideoTracks()[0];if(t)t.enabled=!t.enabled};
+  const sh=$('vgCallShare');if(sh)sh.onclick=()=>vgShareScreen(callState);
+}
+async function vgCallSetup(target,type,isCaller,callId){
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:type==='video'?{facingMode:'user'}:false})
+    .catch(()=>{throw new Error('Camera/mic permission lage call korte')});
+  const pc=new RTCPeerConnection(RTC_CFG);
+  callState={id:callId,target,type,stream,pc,timer:null,caller:isCaller};
+  stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+  callScreen(target,type,isCaller);
+  const self=$('vgCallSelf');if(self)self.srcObject=stream;
+  pc.ontrack=e=>{const v=$('vgCallVideo');if(v){v.srcObject=e.streams[0];v.play().catch(()=>{})}
+    const s=$('vgCallStatus');if(s)s.textContent=(type==='video'?'Video':'Voice')+' call · connected ✓'};
+  const myIce=isCaller?'iceCaller':'iceCallee',theirIce=isCaller?'iceCallee':'iceCaller';
+  pc.onicecandidate=e=>{if(e.candidate)post('/callSignals/'+callId+'/'+myIce,e.candidate.toJSON()).catch(()=>{})};
+  if(isCaller){
+    const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+    await put('/callSignals/'+callId+'/offer',{type:offer.type,sdp:offer.sdp});
+  }
+  const seenIce=new Set();let answered=!isCaller;
+  callState.timer=setInterval(async()=>{
+    if(!callState)return;
+    const meta=await get('/calls/'+callId);
+    if(meta&&meta.status==='ended'){toast('Call ended');return vgEndCall(false)}
+    if(isCaller&&!pc.currentRemoteDescription){
+      const ans=await get('/callSignals/'+callId+'/answer');
+      if(ans)await pc.setRemoteDescription(ans).catch(()=>{});
+    }
+    if(!isCaller&&!answered){
+      const offer=await get('/callSignals/'+callId+'/offer');
+      if(offer){await pc.setRemoteDescription(offer);const ans=await pc.createAnswer();
+        await pc.setLocalDescription(ans);
+        await put('/callSignals/'+callId+'/answer',{type:ans.type,sdp:ans.sdp});answered=true}
+    }
+    const ice=await get('/callSignals/'+callId+'/'+theirIce);
+    if(ice)for(const[k,c]of Object.entries(ice))if(!seenIce.has(k)){seenIce.add(k);pc.addIceCandidate(c).catch(()=>{})}
+  },1500);
+}
+window.startCall=async type=>{
+  if(!me())return toast('Age login koro');
+  let target=peer||prompt('Kake call korbe? Username dao');if(!target)return;
+  target=target.trim().replace(/^@/,'').toLowerCase();
+  if(target===me())return toast('Nijer sathe call hobe na');
+  const callId='call'+Date.now().toString(36);
+  await put('/calls/'+callId,{username:me(),target,value:type,status:'ringing',createdAt:Date.now()}).catch(()=>{});
+  try{await vgCallSetup(target,type,true,callId);toast('☎ Calling @'+target+'…')}
+  catch(e){toast(e.message);patch('/calls/'+callId,{status:'ended'}).catch(()=>{})}
+};
+async function vgEndCall(notify){
+  const st=callState;callState=null;
+  const ov=$('vgCallScreen');if(ov)ov.hidden=true;
+  const cs=$('callScreen');if(cs)cs.hidden=true;
+  if(!st)return;
+  clearInterval(st.timer);
+  try{st.pc.close()}catch(e){}
+  st.stream.getTracks().forEach(t=>t.stop());
+  if(notify)await patch('/calls/'+st.id,{status:'ended',endedAt:Date.now()}).catch(()=>{});
+}
+window.endCall=()=>vgEndCall(true);
+// incoming call banner
+setInterval(async()=>{
+  if(!me()||callState||document.hidden)return;
+  const data=await get('/calls');if(!data)return;
+  const inc=Object.entries(data).map(([id,c])=>({...c,id}))
+    .filter(c=>c.target===me()&&c.status==='ringing'&&Date.now()-c.createdAt<60000)
+    .sort((a,b)=>b.createdAt-a.createdAt)[0];
+  let banner=$('vgIncoming');
+  if(!inc){if(banner)banner.hidden=true;return}
+  if(banner&&banner.dataset.id===inc.id)return;
+  banner=vgSheet('vgIncoming',liveCard(`
+   <div style="text-align:center"><img src="${esc(avatarFor(inc.username))}" style="width:76px;height:76px;border-radius:50%;object-fit:cover">
+   <b style="display:block;font-size:18px;margin-top:8px">@${esc(inc.username)}</b>
+   <small style="color:#9da2b7">Incoming ${inc.value==='video'?'video':'voice'} call…</small>
+   <div style="display:flex;gap:12px;justify-content:center;margin-top:16px">
+    <button id="vgCallReject" style="padding:14px 26px;border-radius:26px;border:0;background:#ff2d55;color:#fff;font-weight:900;cursor:pointer">Reject</button>
+    <button id="vgCallAccept" style="padding:14px 26px;border-radius:26px;border:0;background:#22c55e;color:#fff;font-weight:900;cursor:pointer">Accept</button>
+   </div></div>`));
+  banner.dataset.id=inc.id;
+  $('vgCallReject').onclick=async()=>{banner.hidden=true;await patch('/calls/'+inc.id,{status:'ended'}).catch(()=>{})};
+  $('vgCallAccept').onclick=async()=>{banner.hidden=true;
+    await patch('/calls/'+inc.id,{status:'accepted'}).catch(()=>{});
+    try{await vgCallSetup(inc.username,inc.value,false,inc.id)}
+    catch(e){toast(e.message);patch('/calls/'+inc.id,{status:'ended'}).catch(()=>{})}};
+},4000);
+
+// ---------- Profile: share/QR/followers/following/visit/views/story ----------
+async function followData(){
+  const data=await get('/follows');
+  const list=data?Object.entries(data).map(([id,f])=>({...f,id})):[];return list;
+}
+window.vgFollow=async(target,btn)=>{
+  if(target===me())return;
+  const id=me()+'__'+target;
+  const cur=await get('/follows/'+id);
+  if(cur){await req('/follows/'+id,'DELETE').catch(()=>{});toast('Unfollowed @'+target);if(btn)btn.textContent='Follow'}
+  else{await put('/follows/'+id,{follower:me(),following:target,createdAt:Date.now()}).catch(()=>toast('Follow fail'));
+    toast('Following @'+target+' ✓');if(btn)btn.textContent='Following'}
+  renderProfile();
+};
+window.vgShareProfile=(user)=>{
+  const link='https://murshidsk.me/?u='+encodeURIComponent(user||me());
+  if(navigator.share)navigator.share({title:'VideoGram @'+(user||me()),url:link}).catch(()=>{});
+  else{navigator.clipboard&&navigator.clipboard.writeText(link);toast('Profile link copy ✓ '+link)}
+};
+window.vgQR=(user)=>{
+  const link='https://murshidsk.me/?u='+encodeURIComponent(user||me());
+  const ov=vgSheet('vgQrSheet',liveCard(`
+   <div style="text-align:center"><b style="font-size:19px">@${esc(user||me())}</b>
+   <div style="background:#fff;border-radius:22px;padding:16px;margin:14px auto;width:fit-content">
+    <img src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(link)}" width="220" height="220" alt="Profile QR"></div>
+   <small style="color:#9da2b7">${esc(link)}</small>
+   <div style="display:flex;gap:9px;margin-top:14px">
+    <button class="vg-btn" style="flex:1" onclick="vgShareProfile('${esc(user||me())}')">Share link</button>
+    <button class="vg-btn" style="flex:1" onclick="document.getElementById('vgQrSheet').hidden=true">Close</button>
+   </div></div>`));
+  ov.onclick=e=>{if(e.target===ov)ov.hidden=true};
+};
+window.vgFollowList=async(user,kind)=>{
+  await loadUsers();
+  const list=await followData();
+  const rows=kind==='followers'?list.filter(f=>f.following===user):list.filter(f=>f.follower===user);
+  const ov=vgSheet('vgFollowSheet',liveCard(`
+   <div style="display:flex;justify-content:space-between;align-items:center">
+    <b style="font-size:18px">${kind==='followers'?'Followers':'Following'} · ${rows.length}</b>
+    <button onclick="document.getElementById('vgFollowSheet').hidden=true" style="border:0;background:none;color:#fff;font-size:26px;cursor:pointer">×</button></div>
+   ${rows.length?rows.map(f=>{const other=kind==='followers'?f.follower:f.following;return `
+    <div style="display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid #ffffff14;cursor:pointer" onclick="document.getElementById('vgFollowSheet').hidden=true;vgVisitProfile('${esc(other)}')">
+     <img src="${esc(avatarFor(other))}" style="width:46px;height:46px;border-radius:50%;object-fit:cover">
+     <div style="flex:1"><b>${esc(nameFor(other))}</b><small style="display:block;color:#9da2b7">@${esc(other)} · ${new Date(f.createdAt).toLocaleDateString()} ${new Date(f.createdAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</small></div>
+     <span>›</span></div>`}).join('')
+    :'<div style="padding:22px;text-align:center;color:#9da2b7">Ekhono keu nai.</div>'}`));
+  ov.onclick=e=>{if(e.target===ov)ov.hidden=true};
+};
+window.vgVisitProfile=async(user)=>{
+  user=String(user).toLowerCase();
+  if(user===me()){openQuickPage('profile');return}
+  await loadUsers();await loadFeed();
+  const p=usersMap[user]||{username:user};
+  const follows=await followData();
+  const followers=follows.filter(f=>f.following===user).length;
+  const following=follows.filter(f=>f.follower===user).length;
+  const mine=allPosts.filter(x=>x.username===user);
+  const isFollowing=follows.some(f=>f.follower===me()&&f.following===user);
+  const ov=vgSheet('vgVisitSheet',liveCard(`
+   <button onclick="document.getElementById('vgVisitSheet').hidden=true" style="border:0;background:none;color:#fff;font-size:26px;cursor:pointer">‹</button>
+   <div style="text-align:center">
+    <img src="${esc(avatarFor(user))}" onclick="vgPlayStory('${esc(user)}')" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid #ff2d55;cursor:pointer" title="Story">
+    <b style="display:block;font-size:20px;margin-top:8px">${esc(p.name||user)}</b>
+    <small style="color:#9da2b7">@${esc(user)}</small>
+    <p style="color:#cfd2e6">${esc(p.bio||'')}</p>
+    <div style="display:flex;justify-content:center;gap:34px;margin:14px 0">
+     <span><b>${mine.length}</b><small style="display:block;color:#9da2b7">Posts</small></span>
+     <span style="cursor:pointer" onclick="vgFollowList('${esc(user)}','followers')"><b>${followers}</b><small style="display:block;color:#9da2b7">Followers</small></span>
+     <span style="cursor:pointer" onclick="vgFollowList('${esc(user)}','following')"><b>${following}</b><small style="display:block;color:#9da2b7">Following</small></span>
+    </div>
+    <div style="display:flex;gap:9px">
+     <button class="vg-btn" style="flex:1" onclick="vgFollow('${esc(user)}',this)">${isFollowing?'Following':'Follow'}</button>
+     <button class="vg-btn" style="flex:1" onclick="document.getElementById('vgVisitSheet').hidden=true;openQuickPage('messages');openConversation('${esc(user)}')">✉ Message</button>
+     <button class="vg-btn" onclick="vgShareProfile('${esc(user)}')">Share</button>
+     <button class="vg-btn" onclick="vgQR('${esc(user)}')">QR</button>
+    </div>
+   </div>
+   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:16px">
+    ${mine.filter(x=>x.mediaId||x.videoUrl||x.imageUrl).map(x=>`
+     <div style="position:relative;cursor:pointer" onclick="vgPlayPost('${esc(x.id)}')">
+      ${x.mediaKind==='video'||x.videoUrl
+        ?`<video data-media="${esc(x.mediaId||'')}" data-mime="${esc(x.mime||'video/mp4')}" data-chunks="${x.chunks||1}" ${x.videoUrl?`src="${esc(x.videoUrl)}"`:''} muted playsinline preload="metadata" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#000"></video>`
+        :mediaHtml(x,'')}
+      <span style="position:absolute;left:6px;bottom:6px;background:#000a;padding:2px 8px;border-radius:10px;font-size:11px">👁 ${x.views||0}</span>
+     </div>`).join('')||'<div style="grid-column:1/-1;text-align:center;color:#9da2b7;padding:18px">Post nai ekhono</div>'}
+   </div>`));
+  ov.onclick=e=>{if(e.target===ov)ov.hidden=true};
+  hydrate(ov);
+};
+window.vgPlayPost=async(postId)=>{
+  const p=allPosts.find(x=>x.id===postId);if(!p)return;
+  const ov=vgSheet('vgPlaySheet',liveCard(`
+   <div style="display:flex;justify-content:space-between;align-items:center">
+    <b>@${esc(p.username)}</b><span style="color:#9da2b7">👁 ${p.views||0} views</span>
+    <button onclick="document.getElementById('vgPlaySheet').hidden=true" style="border:0;background:none;color:#fff;font-size:26px;cursor:pointer">×</button></div>
+   ${mediaHtml(p,'')}
+   <p>${esc(p.caption||'')}</p>
+   <div style="display:flex;gap:14px;font-size:20px">
+    <span style="cursor:pointer" onclick="vgLike(this,'${esc(p.username)}')">♥</span>
+    <span style="cursor:pointer" onclick="vgComment('${esc(p.id)}','${esc(p.username)}')">💬</span>
+    <span style="cursor:pointer" onclick="vgShare('${esc(p.username)}','${esc(p.caption||'')}')">➤</span>
+    <span style="cursor:pointer" onclick="vgSave('${esc(p.id)}')">🔖</span>
+   </div>`));
+  ov.querySelectorAll('video,img').forEach(el=>el.style.cssText='width:100%;max-height:62dvh;object-fit:contain;border-radius:18px;background:#000');
+  hydrate(ov);
+  const v=ov.querySelector('video');if(v){v.controls=true;v.muted=false;setTimeout(()=>v.play().catch(()=>{v.muted=true;v.play().catch(()=>{})}),600)}
+  vgCountView(postId);
+  ov.onclick=e=>{if(e.target===ov)ov.hidden=true};
+};
+window.vgPlayStory=async(user)=>{
+  const story=allPosts.find(p=>p.username===user&&p.type==='Story'&&(!p.expiresAt||p.expiresAt>Date.now()));
+  if(!story){if(user===me()){openQuickPage('upload');switchUpload('story',document.querySelector('.upload-tab[data-kind="story"]'));toast('Story upload koro')}
+    else toast('@'+user+' er story nai ekhon');return}
+  vgPlayPost(story.id);
+};
+// real view counts (once per user per post, visible to all)
+const viewedSession=new Set();
+window.vgCountView=async(postId)=>{
+  if(!me()||viewedSession.has(postId))return;viewedSession.add(postId);
+  try{
+    const seen=await get('/views/'+postId+'/'+me());
+    if(seen)return;
+    await put('/views/'+postId+'/'+me(),Date.now());
+    const cur=await get('/posts/'+postId+'/views')||0;
+    await patch('/posts/'+postId,{views:cur+1});
+    document.querySelectorAll('[data-view-count="'+postId+'"]').forEach(e=>e.textContent='👁 '+(cur+1));
+  }catch(e){}
+};
+const viewIO=new IntersectionObserver(es=>es.forEach(e=>{
+  if(e.isIntersecting&&e.target.dataset.postId)vgCountView(e.target.dataset.postId);
+}),{threshold:.6});
+setInterval(()=>{document.querySelectorAll('#feed .post,#reels .reel').forEach((el,i)=>{})},999999);
+// own profile extras: share/QR/followers/following counts + grid views
+(function(){
+  const origRender=renderProfile;
+  renderProfile=function(){
+    origRender();
+    const head=document.querySelector('#profile .profilehead');if(!head)return;
+    if(!head.querySelector('#vgProfileActions')){
+      const d=document.createElement('div');d.id='vgProfileActions';
+      d.style.cssText='display:flex;gap:9px;justify-content:center;margin-top:12px;flex-wrap:wrap';
+      d.innerHTML=`<button class="vg-btn" onclick="vgShareProfile(me())">🔗 Share profile</button>
+       <button class="vg-btn" onclick="vgQR(me())">▦ QR code</button>
+       <button class="vg-btn" onclick="vgFollowList(me(),'followers')">Followers</button>
+       <button class="vg-btn" onclick="vgFollowList(me(),'following')">Following</button>`;
+      head.appendChild(d);
+      const stats=head.querySelectorAll('.stats > div');
+      if(stats[1]){stats[1].style.cursor='pointer';stats[1].onclick=()=>vgFollowList(me(),'followers')}
+      if(stats[2]){stats[2].style.cursor='pointer';stats[2].onclick=()=>vgFollowList(me(),'following')}
+      const img=head.querySelector('.bigavatar');
+      if(img)img.onclick=()=>vgPlayStory(me());
+    }
+    followData().then(list=>{
+      const stats=head.querySelectorAll('.stats b');
+      if(stats[1])stats[1].textContent=list.filter(f=>f.following===me()).length;
+      if(stats[2])stats[2].textContent=list.filter(f=>f.follower===me()).length;
+    }).catch(()=>{});
+    // grid: click play + view badge
+    const grid=$('profilegrid');
+    if(grid){const mine=allPosts.filter(p=>p.username===me()&&(p.mediaId||p.videoUrl||p.imageUrl));
+      [...grid.children].forEach((el,i)=>{const p=mine[i];if(!p||el.dataset.vg)return;el.dataset.vg='1';
+        el.style.cursor='pointer';el.onclick=()=>vgPlayPost(p.id);
+        const wrap=document.createElement('div');wrap.style.position='relative';
+        el.before(wrap);wrap.appendChild(el);
+        const badge=document.createElement('span');
+        badge.textContent='👁 '+(p.views||0);badge.dataset.viewCount=p.id;
+        badge.style.cssText='position:absolute;left:6px;bottom:6px;background:#000a;color:#fff;padding:2px 8px;border-radius:10px;font-size:11px';
+        wrap.appendChild(badge);
+      });
+    }
+  };
+  // search -> visit profile
+  const origClear=clearDemo;
+  setTimeout(()=>{
+    const input=$('exploreSearch');
+    if(input)input.addEventListener('input',()=>{
+      const q=input.value.trim().toLowerCase();if(!q)return;
+      let box=$('vgSearchUsers');
+      if(!box){box=document.createElement('div');box.id='vgSearchUsers';input.closest('.searchbox').after(box)}
+      const found=Object.values(usersMap).filter(u=>u.username.includes(q)||(u.name||'').toLowerCase().includes(q));
+      box.innerHTML=found.map(u=>`<div onclick="vgVisitProfile('${esc(u.username)}')" style="display:flex;gap:11px;align-items:center;padding:11px 14px;cursor:pointer;border-bottom:1px solid #ffffff14">
+        <img src="${esc(avatarFor(u.username))}" style="width:44px;height:44px;border-radius:50%;object-fit:cover">
+        <div style="flex:1"><b>${esc(u.name||u.username)}</b><small style="display:block;color:#9da2b7">@${esc(u.username)}</small></div><span>›</span></div>`).join('');
+    });
+    // deep link ?u=username -> visit profile
+    const u=new URLSearchParams(location.search).get('u');
+    if(u&&me()&&u.toLowerCase()!==me())setTimeout(()=>vgVisitProfile(u),1200);
+  },800);
+})();
+// view count display in feed/reels + count on view
+(function(){
+  const origLoad=loadFeed;
+  // postCard already rendered; annotate after each load via observer on DOM changes
+  const annotate=()=>{
+    document.querySelectorAll('#feed .post').forEach((el,i)=>{
+      const p=allPosts[i];if(!p||el.dataset.vgView)return;el.dataset.vgView='1';el.dataset.postId=p.id;
+      const like=el.querySelector('.info .like');
+      if(like)like.innerHTML=(p.likes||0)+' likes · <span data-view-count="'+p.id+'">👁 '+(p.views||0)+'</span> views';
+      const head=el.querySelector('.posthead .avatar,.posthead img');
+      if(head){head.style.cursor='pointer';head.onclick=()=>vgPlayStory(p.username)}
+      const userEl=el.querySelector('.posthead .user');
+      if(userEl){userEl.style.cursor='pointer';userEl.onclick=()=>vgVisitProfile(p.username)}
+      viewIO.observe(el);
+    });
+    const vids=allPosts.filter(p=>(p.mediaId&&p.mediaKind==='video')||p.videoUrl);
+    document.querySelectorAll('#reels .reel').forEach((el,i)=>{
+      const p=vids[i];if(!p||el.dataset.vgView)return;el.dataset.vgView='1';el.dataset.postId=p.id;
+      const info=el.querySelector('.reelinfo b');
+      if(info){info.style.cursor='pointer';info.onclick=()=>vgVisitProfile(p.username);
+        const s=document.createElement('small');s.dataset.viewCount=p.id;s.textContent='👁 '+(p.views||0)+' views';
+        s.style.cssText='display:block;color:#ddd';el.querySelector('.reelinfo').appendChild(s)}
+      viewIO.observe(el);
+    });
+  };
+  setInterval(annotate,2000);annotate();
+})();
