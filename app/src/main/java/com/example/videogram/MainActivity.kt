@@ -412,7 +412,12 @@ class MainActivity : AppCompatActivity() {
         executor.execute {
             try { FirebaseSync.publishCallLink(username(), url) } catch (e: Exception) { }
         }
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(full)))
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(full)))
+        } catch (e: Exception) {
+            toast("Call khulte parlo na — browser/Jitsi check kore abar try koro. Link: $url")
+            copyLink(url)
+        }
     }
 
     private fun shareLink(url: String, title: String) {
@@ -609,12 +614,25 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(Color.rgb(8, 8, 8)) // exact user interface
         }
 
-        val top = row()
-        top.addView(txt("VideoGram.", 27f, true).apply { setTextColor(Color.WHITE) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        top.addView(btn("✨") { showMain("features") })
-        top.addView(btn("➕ Create") { showMain("upload") })
-        top.addView(btn("♡") { showMain("notifications") })
-        top.addView(btn("➤") { showMain("messages") })
+        // V9 Ultra Navigation header — full user design (Android approximation)
+        val top = row().apply { setPadding(dp(17), dp(8), dp(17), dp(8)) }
+        top.addView(Button(this).apply {
+            text = "☰"; textSize = 18f; isAllCaps = false; setTextColor(Color.WHITE)
+            contentDescription = "Open menu"
+            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Color.argb(28, 255, 255, 255)); setStroke(dp(1), Color.argb(55, 255, 255, 255)) }
+            setOnClickListener { showAppDrawer() }
+        }, LinearLayout.LayoutParams(dp(39), dp(39)))
+        top.addView(txt("VideoGram.", 25f, true).apply { setTextColor(Color.WHITE) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(Button(this).apply {
+            text = "🔔"; textSize = 16f; isAllCaps = false; contentDescription = "Activity"
+            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Color.argb(28, 255, 255, 255)); setStroke(dp(1), Color.argb(55, 255, 255, 255)) }
+            setOnClickListener { showMain("notifications") }
+        }, LinearLayout.LayoutParams(dp(39), dp(39)))
+        top.addView(Button(this).apply {
+            text = "➤"; textSize = 16f; isAllCaps = false; setTextColor(Color.WHITE); contentDescription = "Messages"
+            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Color.argb(28, 255, 255, 255)); setStroke(dp(1), Color.argb(55, 255, 255, 255)) }
+            setOnClickListener { showMain("messages") }
+        }, LinearLayout.LayoutParams(dp(39), dp(39)))
         root.addView(top)
         if (!isOnline()) {
             val banner = row()
@@ -644,7 +662,18 @@ class MainActivity : AppCompatActivity() {
         setContentView(root)
     }
 
-    // V8 Sliding Liquid Glass menu bar (sliding bubble behind active icon) (Android approximation of user-supplied web design)
+    // V9 Ultra Navigation drawer — same links/labels as user code
+    private fun showAppDrawer() {
+        val items = arrayOf("⌂  Home feed — Fresh posts", "⌕  Explore — Find something new", "▷  Reels — Short videos",
+            "✉  Messages — Chats and conversations", "＋  Create post — Share a moment", "▣  Saved collection — Your bookmarks",
+            "♧  Activity — Likes and updates", "⚙  Settings — Privacy and preferences", "👤  Your profile — @${username()}")
+        val tabs = arrayOf("home", "explore", "reels", "messages", "upload", "features", "notifications", "settings", "profile")
+        AlertDialog.Builder(this).setTitle("V.  VideoGram Space\nYour world, your way")
+            .setItems(items) { _, which -> showMain(tabs[which]) }
+            .setNegativeButton("× Close", null).show()
+    }
+
+    // V9 Ultra Navigation dock (supersedes earlier menu) (sliding bubble behind active icon) (Android approximation of user-supplied web design)
     private fun liquidGlassNav(tab: String): View {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -659,8 +688,8 @@ class MainActivity : AppCompatActivity() {
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(Color.argb(205, 48, 48, 62), Color.argb(185, 12, 12, 20))
             ).apply {
-                cornerRadius = dp(28).toFloat()
-                setStroke(dp(1), Color.argb(150, 255, 255, 255))
+                cornerRadius = dp(27).toFloat()
+                setStroke(dp(1), Color.argb(90, 255, 255, 255))
             }
         }
         // Home / Search / Create / Reels / Profile — existing real tab functions
@@ -682,10 +711,14 @@ class MainActivity : AppCompatActivity() {
                 contentDescription = label
                 setTextColor(if (active) Color.WHITE else Color.argb(215, 255, 255, 255))
                 elevation = if (active) dp(8).toFloat() else 0f
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(17).toFloat()
-                    setColor(if (active) Color.argb(70, 255, 255, 255) else Color.TRANSPARENT)
-                    if (active) setStroke(dp(1), Color.argb(120, 255, 255, 255))
+                background = if (key == "upload") GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(Color.rgb(161, 140, 255), Color.rgb(91, 200, 236), Color.rgb(215, 124, 191))
+                ).apply { cornerRadius = dp(16).toFloat() }
+                else GradientDrawable().apply {
+                    cornerRadius = dp(19).toFloat()
+                    setColor(if (active) Color.argb(55, 255, 255, 255) else Color.TRANSPARENT)
+                    if (active) setStroke(dp(1), Color.argb(90, 255, 255, 255))
                 }
                 if (active) {
                     scaleX = 1.13f; scaleY = 1.13f
@@ -695,13 +728,12 @@ class MainActivity : AppCompatActivity() {
                 }
                 setOnClickListener { showMain(key) }
             }
-            item.addView(b, LinearLayout.LayoutParams(dp(49), dp(49)))
+            item.addView(b, LinearLayout.LayoutParams(if (key == "upload") dp(43) else dp(49), if (key == "upload") dp(43) else dp(49)))
             item.addView(TextView(this).apply {
-                text = if (active) "•" else " "
-                textSize = 14f
+                text = label
+                textSize = 9f
                 gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                setShadowLayer(8f, 0f, 0f, Color.WHITE)
+                setTextColor(if (active) Color.WHITE else Color.rgb(146, 152, 178))
             })
             nav.addView(item, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
@@ -1154,11 +1186,47 @@ class MainActivity : AppCompatActivity() {
         return scroll(layout)
     }
 
+    // V9 Upload Studio — user-supplied liquid-glass design (Android approximation), real upload wiring
+    private fun glassBg(colors: IntArray, radius: Int, stroke: Int): GradientDrawable =
+        GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply {
+            cornerRadius = dp(radius).toFloat(); setStroke(dp(1), stroke)
+        }
+
     private fun uploadView(): View {
         val layout = column()
-        layout.addView(txt("➕ Create", 24f, true))
+        layout.setBackgroundColor(Color.rgb(8, 10, 18))
+        layout.setPadding(dp(16), dp(22), dp(16), dp(35))
+        val eyebrow = txt("CREATE SOMETHING", 10f, true).apply { setTextColor(Color.rgb(170, 162, 255)); letterSpacing = 0.23f }
+        layout.addView(eyebrow)
+        val titleRow = row()
+        titleRow.addView(txt("Upload Studio ✦", 27f, true).apply { setTextColor(Color.WHITE) },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        titleRow.addView(Button(this).apply {
+            text = "＋"; textSize = 24f; isAllCaps = false; setTextColor(Color.WHITE)
+            contentDescription = "Go live"
+            background = glassBg(intArrayOf(Color.rgb(161, 138, 255), Color.rgb(75, 199, 237)), 17, Color.argb(120, 255, 255, 255))
+            setOnClickListener { showMain("live") }
+        }, LinearLayout.LayoutParams(dp(47), dp(47)))
+        layout.addView(titleRow)
+        layout.addView(txt("Your next moment starts here.", 12f).apply { setTextColor(Color.rgb(166, 169, 187)) })
+        // Video / Photo / Story switch — same as user design
+        val switchRow = row().apply {
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            background = glassBg(intArrayOf(Color.argb(28, 255, 255, 255), Color.argb(18, 255, 255, 255)), 19, Color.argb(45, 255, 255, 255))
+        }
+        for ((label, type) in listOf("▶ Video" to "Reel", "▧ Photo" to "Post", "◉ Story" to "Story")) {
+            val active = selectedType == type
+            switchRow.addView(Button(this).apply {
+                text = label; isAllCaps = false; textSize = 13f
+                setTextColor(if (active) Color.WHITE else Color.rgb(174, 176, 194))
+                background = if (active) glassBg(intArrayOf(Color.rgb(129, 112, 232), Color.rgb(75, 156, 190)), 14, Color.argb(80, 255, 255, 255))
+                    else GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Color.TRANSPARENT) }
+                setOnClickListener { selectedType = type; showMain("upload") }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        layout.addView(switchRow)
         val types = row()
-        for (type in listOf("Post", "Carousel", "Reel", "Trial Reel", "Story", "Live")) {
+        for (type in listOf("Carousel", "Trial Reel", "Live")) {
             types.addView(btn(if (type == selectedType) "● $type" else type) {
                 selectedType = type
                 if (type == "Live") showMain("live") else showMain("upload")
@@ -1175,12 +1243,37 @@ class MainActivity : AppCompatActivity() {
             layout.addView(video)
             layout.addView(btn("▶ Preview play") { video.start() })
         } else {
-            layout.addView(txt("Age photo / video becho", 16f))
+            val drop = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+                setPadding(dp(14), dp(28), dp(14), dp(28))
+                background = glassBg(intArrayOf(Color.argb(34, 155, 140, 255), Color.argb(20, 70, 197, 239)), 25, Color.argb(140, 155, 140, 255))
+                contentDescription = "Choose media"
+                setOnClickListener { pickMedia.launch(if (selectedType == "Post") "image/*" else if (selectedType == "Story") "*/*" else "video/*") }
+            }
+            drop.addView(TextView(this).apply {
+                text = "↑"; textSize = 36f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+                background = glassBg(intArrayOf(Color.rgb(165, 142, 255), Color.rgb(77, 156, 199)), 25, Color.argb(100, 255, 255, 255))
+            }, LinearLayout.LayoutParams(dp(73), dp(73)))
+            drop.addView(txt(when (selectedType) { "Post" -> "Drop your photo here"; "Story" -> "Add to your story"; else -> "Drop your video here" }, 17f, true).apply { setTextColor(Color.WHITE); gravity = Gravity.CENTER })
+            drop.addView(txt("Choose from your device to begin creating.", 11f).apply { setTextColor(Color.rgb(169, 174, 193)); gravity = Gravity.CENTER })
+            drop.addView(txt("Choose from device ↗", 12f, true).apply {
+                setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(dp(16), dp(10), dp(16), dp(10))
+                background = glassBg(intArrayOf(Color.argb(40, 255, 255, 255), Color.argb(28, 255, 255, 255)), 13, Color.argb(70, 255, 255, 255))
+            })
+            drop.addView(txt("MP4 · MOV · WEBM · Max 25 MB", 9f).apply { setTextColor(Color.rgb(119, 126, 152)); gravity = Gravity.CENTER })
+            layout.addView(drop)
         }
 
-        layout.addView(btn("🎥 Video becho") { pickMedia.launch("video/*") })
-        layout.addView(btn("🖼 Photo becho") { pickMedia.launch("image/*") })
-        val caption = input("Caption, #hashtag, @mention...")
+        val pickRow = row()
+        pickRow.addView(btn("🎥 Video becho") { pickMedia.launch("video/*") })
+        pickRow.addView(btn("🖼 Photo becho") { pickMedia.launch("image/*") })
+        if (selectedUri != null) pickRow.addView(btn("Remove ×") { selectedUri = null; showMain("upload") })
+        layout.addView(pickRow)
+        layout.addView(txt("CAPTION — Tell your story", 10f, true).apply { setTextColor(Color.rgb(197, 199, 216)); letterSpacing = 0.13f })
+        val caption = input("Write a caption that captures the moment...").apply {
+            minLines = 3; background = glassBg(intArrayOf(Color.argb(28, 255, 255, 255), Color.argb(20, 255, 255, 255)), 17, Color.argb(50, 255, 255, 255))
+            setTextColor(Color.WHITE); setHintTextColor(Color.rgb(140, 145, 165)); setPadding(dp(14), dp(14), dp(14), dp(14))
+        }
         val location = input("Location add koro")
         val people = input("Tag people (@username)")
         val titleInput = input("📌 Title")
@@ -1268,7 +1361,7 @@ class MainActivity : AppCompatActivity() {
         retryButton.visibility = View.GONE
         layout.addView(retryButton)
 
-        layout.addView(btn("⬆️ Upload / Share") {
+        layout.addView(btn("✦  Publish  ↗") {
             val uri = selectedUri
             if (uri == null) {
                 toast("Age media becho")
@@ -1283,6 +1376,17 @@ class MainActivity : AppCompatActivity() {
                 cacheFeed()
                 toast("📴 Offline — draft save holo, internet ele upload retry hobe")
                 showMain("home")
+                return@btn
+            }
+            val mime = contentResolver.getType(uri) ?: ""
+            if (selectedType == "Reel" && !mime.startsWith("video/")) {
+                progressText.text = "❌ Reel er jonno video file becho. Photo hole Photo/Post tab use koro."
+                retryButton.visibility = View.VISIBLE
+                return@btn
+            }
+            if (selectedType == "Post" && mime.startsWith("video/")) {
+                progressText.text = "❌ Photo post e video cholbe na. Video/Reel tab use koro."
+                retryButton.visibility = View.VISIBLE
                 return@btn
             }
             var fileSize = -1L
@@ -1355,7 +1459,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         })
-        layout.addView(txt("🎨 Filters, 🎵 music, ✨ stickers, 🧩 templates, 📊 poll, 🗓️ scheduling, 👥 collab — sob tool upore ache (local/demo).", 13f))
+        layout.addView(txt("Media GitHub storage-e upload hoy (token configure thakle), link Firebase diye sync hoy. Token chat-e dio na.", 9f).apply { setTextColor(Color.rgb(119, 125, 146)); gravity = Gravity.CENTER })
         return scroll(layout)
     }
 
@@ -1687,7 +1791,7 @@ class MainActivity : AppCompatActivity() {
         linkRow.addView(btn("📋 Copy link") { copyLink(callRoomUrl(user)) })
         linkRow.addView(btn("🎙️ Voice note") {
             val list = chats.getOrPut(user) { mutableListOf() }
-            list.add("You: 🎙️ Voice note (demo)")
+            list.add("You: 🎙️ Voice note — mic permission diye record backend lagbe")
             openChat(user)
         })
         root.addView(linkRow)
@@ -1735,16 +1839,12 @@ class MainActivity : AppCompatActivity() {
         inputRow.addView(edit, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         inputRow.addView(btn("Send") {
             val text = edit.text.toString().trim()
+            if (text.isBlank()) toast("Message lekho")
             if (text.isNotBlank()) {
                 list.add("You: $text ✓")
                 executor.execute { FirebaseSync.publishMessage(username(), user, text) }
                 notifications.add(0, "Message pathano hoyeche @$user ke")
                 openChat(user)
-                handler.postDelayed({
-                    list.add("$user: Bujhlam! Darun")
-                    notifications.add(0, "@$user reply diyeche")
-                    toast("@$user reply diyeche")
-                }, 1200)
             }
         })
         root.addView(inputRow)

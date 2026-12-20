@@ -146,3 +146,6 @@ Technical Center in Settings, permission rationale/denial/settings, algorithm re
 
 ## LiveKit RTC
 LiveKit Android/Web SDK path, secure JWT token endpoint, PiP/timer/reconnection/history/missed/host-cohost/moderation/adaptive-simulcast docs + backend example. Working fallback Jitsi jotokkhon LiveKit server/token configure na hoy.
+
+## V9 Upload Studio + Ultra Navigation
+User-supplied liquid-glass Upload Studio and full ultra navigation (header, dock with labels/create orb, drawer, settings) integrated same design in web + Android approximation, wired to real upload/navigation functions. Name VideoGram, domain murshidsk.me, no admin.
