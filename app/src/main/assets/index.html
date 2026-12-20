@@ -1,0 +1,1199 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VideoGram — Video, Reels, Live, Call</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#080808;color:white;font-family:Arial,sans-serif;padding-bottom:95px}
+header{height:60px;padding:0 15px;display:flex;align-items:center;justify-content:space-between;background:#080808;position:sticky;top:0;z-index:10;border-bottom:1px solid #222}
+.logo{font-size:27px;font-weight:900;letter-spacing:-1.5px}
+.icons{display:flex;gap:20px}
+svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.stories{display:flex;gap:14px;overflow-x:auto;padding:15px;scrollbar-width:none;border-bottom:1px solid #252525}
+.story{min-width:65px;text-align:center;font-size:11px}
+.ring{width:64px;height:64px;border-radius:50%;padding:3px;background:linear-gradient(45deg,#ffd600,#ff3040,#b900b4)}
+.ring img{width:100%;height:100%;border-radius:50%;object-fit:cover;border:3px solid #080808}
+.story small{display:block;margin-top:5px}
+.post{border-bottom:1px solid #292929;margin-bottom:18px}
+.posthead{height:55px;display:flex;align-items:center;padding:0 12px;gap:10px}
+.avatar{width:35px;height:35px;border-radius:50%;object-fit:cover}
+.user{font-size:13px;font-weight:bold}
+.sub{font-size:10px;color:#aaa;margin-top:3px}
+.more{margin-left:auto;font-size:20px}
+.photo{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.actions{display:flex;gap:17px;padding:12px}
+.actions svg{width:25px;height:25px;cursor:pointer}
+.save{margin-left:auto}
+.info{padding:0 12px 12px;font-size:13px;line-height:1.7}
+.like{font-weight:bold}
+.comment{color:#999}
+.page{display:none;min-height:75vh}
+.page.active{display:block;animation:appear .35s ease}
+@keyframes appear{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:none}}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.grid img{width:100%;aspect-ratio:1;object-fit:cover}
+.searchbox{margin:15px;padding:12px 15px;border-radius:12px;background:#222;color:#aaa}
+.profilehead{text-align:center;padding:25px 12px}
+.bigavatar{width:90px;height:90px;border-radius:50%;object-fit:cover}
+.stats{display:flex;justify-content:space-around;margin:22px 0}
+.stats b{display:block;font-size:18px}
+.reel{height:75vh;position:relative;background:#171717;overflow:hidden}
+.reel img{width:100%;height:100%;object-fit:cover}
+.reelinfo{position:absolute;bottom:15px;left:15px;right:12px;text-shadow:0 2px 5px black}
+.chatrow{padding:15px;display:flex;align-items:center;gap:12px;border-bottom:1px solid #222}
+.chatrow img{width:48px;height:48px;border-radius:50%}
+.bottom{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);width:min(94%,460px);height:72px;display:flex;align-items:center;justify-content:space-around;border-radius:28px;border:1px solid #ffffff55;background:#ffffff18;backdrop-filter:blur(28px) saturate(180%);-webkit-backdrop-filter:blur(28px) saturate(180%);box-shadow:inset 0 1px 3px #ffffff44,0 10px 35px #000b;z-index:30}
+.navitem{width:48px;height:48px;border-radius:17px;display:grid;place-items:center;color:#bbb;transition:.35s;cursor:pointer}
+.navitem.active{color:white;background:#ffffff25;box-shadow:inset 0 1px 5px #ffffff44;transform:translateY(-4px) scale(1.08)}
+.navitem svg{width:25px;height:25px}
+</style>
+
+<style>
+:root{--glass:rgba(255,255,255,.085);--line:rgba(255,255,255,.15);--muted:#a6a9bb}
+body{background:radial-gradient(ellipse at 10% 0%,#29345d 0,transparent 38%),radial-gradient(ellipse at 100% 30%,#39204d 0,transparent 34%),#080a12;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Arial,sans-serif}
+header{background:rgba(10,12,22,.65)!important;backdrop-filter:blur(26px) saturate(180%)}
+.page.active{animation:pageIn .48s cubic-bezier(.2,.8,.2,1)}
+@keyframes pageIn{from{opacity:0;transform:translateY(18px) scale(.985);filter:blur(4px)}to{opacity:1;transform:none;filter:blur(0)}}
+*{scroll-behavior:smooth}
+.stories{scroll-snap-type:x mandatory}.story{scroll-snap-align:start}
+.ring{background:linear-gradient(135deg,#71e4ff,#9b8cff,#ff7ac8,#ffc66e);background-size:200% 200%;animation:glow 5s linear infinite}
+@keyframes glow{to{background-position:200% 50%}}
+.post,.chatrow,.profilehead,.settings-card,.searchbox{background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(18px);border-radius:22px;overflow:hidden}
+.post{margin:12px;box-shadow:0 14px 35px #0004;transition:transform .25s}.post:active,.navitem:active{transform:scale(.97)}
+.photo{aspect-ratio:4/4.5}.actions svg{transition:transform .22s}.actions svg:active{transform:scale(.78)}
+.bottom{background:rgba(28,29,48,.72);border:1px solid #ffffff38;box-shadow:inset 0 1px 1px #ffffff35,0 18px 45px #000b;bottom:12px}
+.navitem{transition:all .35s cubic-bezier(.2,.8,.2,1)}.navitem.active{background:linear-gradient(145deg,#ffffff35,#ffffff0c);box-shadow:inset 0 1px 5px #ffffff50,0 5px 18px #0005}
+.settings-page{padding:8px 14px 30px}.section-title{padding:22px 17px 12px;font-size:22px;font-weight:800}
+.settings-card{padding:15px;margin:12px 0}
+.settings-row{display:flex;align-items:center;gap:13px;padding:14px 2px;border-bottom:1px solid #ffffff12;min-height:56px;cursor:pointer}
+.settings-row:last-child{border:0}.settings-icon{width:37px;height:37px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(145deg,#8d80ff55,#47d7ff22);font-size:18px}
+.settings-row .detail{flex:1}.settings-row small{display:block;color:var(--muted);margin-top:4px;font-size:11px}
+.chevron{color:#8d91a6;font-size:20px}.toggle{width:46px;height:27px;border-radius:20px;background:#45485a;padding:3px;transition:.25s}
+.toggle:after{content:"";display:block;width:21px;height:21px;border-radius:50%;background:white;transition:.25s;box-shadow:0 2px 5px #0005}
+.toggle.on{background:#39c878}.toggle.on:after{transform:translateX(19px)}
+.settings-hero{padding:23px 18px;border-radius:25px;background:linear-gradient(130deg,#6256c9,#287eaa 58%,#b35b9c);margin:10px 0 18px}
+.settings-hero p{color:#eee;font-size:12px;margin-top:5px}.chatrow{margin:9px 12px;border-radius:18px}
+.reel{height:calc(100dvh - 190px);min-height:520px;border-radius:24px;margin:12px;box-shadow:0 16px 40px #0007}
+.grid{padding:2px 10px;gap:5px}.grid img{border-radius:9px;transition:transform .3s}.grid img:active{transform:scale(.94)}
+.profilehead{margin:14px;padding:24px}.bigavatar{border:3px solid #ffffff75;box-shadow:0 0 0 5px #9b8cff30}
+.action-toast{position:fixed;left:50%;bottom:105px;transform:translate(-50%,20px);opacity:0;background:#28283bdc;border:1px solid #ffffff35;border-radius:22px;padding:12px 18px;z-index:80;backdrop-filter:blur(20px);transition:.25s;pointer-events:none;white-space:nowrap}
+.action-toast.show{opacity:1;transform:translate(-50%,0)}.top-pill{font-size:10px;color:#d7d1ff;background:#9b8cff24;border:1px solid #9b8cff55;padding:5px 9px;border-radius:20px}
+@media(min-width:700px){body{max-width:520px;margin:auto;border-left:1px solid #ffffff18;border-right:1px solid #ffffff18}.bottom{width:460px}}
+</style>
+
+
+<style>
+.upload-page{padding:22px 16px 35px;background:radial-gradient(ellipse at 80% 0%,#5142a833,transparent 38%)}
+.upload-top{display:flex;justify-content:space-between;align-items:center;margin:5px 2px 22px}
+.upload-eyebrow{font-size:9px;letter-spacing:2.3px;color:#aaa2ff;font-weight:800;margin-bottom:7px}
+.upload-top h2{font-size:27px;letter-spacing:-1px}.upload-top h2 span{color:#a99cff}
+.upload-top p{color:#a6a9bb;font-size:12px;margin-top:5px}
+.upload-avatar{width:47px;height:47px;border-radius:17px;background:linear-gradient(145deg,#a18aff,#4bc7ed);display:grid;place-items:center;font-size:26px;box-shadow:0 8px 25px #7d6cff55}
+.upload-switch{display:flex;gap:7px;padding:6px;border-radius:19px;background:#ffffff0d;border:1px solid #ffffff17;margin-bottom:17px}
+.upload-tab{flex:1;border-radius:14px;padding:12px 4px;background:transparent;color:#aeb0c2;font-size:13px;transition:.3s}
+.upload-tab.active{background:linear-gradient(130deg,#8170e8,#4b9cbe);color:white;box-shadow:0 6px 18px #7665df55;transform:translateY(-2px)}
+.upload-drop{position:relative;min-height:245px;border:1.5px dashed #9b8cff77;border-radius:25px;background:linear-gradient(145deg,#9b8cff12,#46c5ef09);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:22px 14px;overflow:hidden;transition:.3s;cursor:pointer}
+.upload-drop:before{content:"";position:absolute;width:210px;height:210px;border-radius:50%;background:#9582ff12;filter:blur(30px);top:-120px;right:-70px}
+.upload-drop.dragging{border-color:#73e8ff;background:#5cd9ff19;transform:scale(.985)}
+.upload-orbit{width:73px;height:73px;border-radius:25px;background:linear-gradient(145deg,#a58eff,#4d9cc7);display:grid;place-items:center;position:relative;margin-bottom:17px;box-shadow:0 12px 30px #7b6be955;transform:rotate(-7deg)}
+.upload-cloud{font-size:39px;font-weight:300;transform:rotate(7deg);line-height:1}
+.upload-orbit i,.upload-orbit b{position:absolute;width:10px;height:10px;border-radius:50%;background:#7ce5ff;right:-9px;top:0;box-shadow:0 0 15px #7ce5ff}
+.upload-orbit b{width:6px;height:6px;background:#ff9fdb;left:-8px;top:48px}
+.upload-drop h3{font-size:17px}.upload-drop p{font-size:11px;color:#a9aec1;margin:7px 0 15px}
+.choose-file{background:#ffffff18;border:1px solid #ffffff2a;border-radius:13px;padding:10px 16px;font-size:12px;font-weight:700}
+.choose-file span{margin-left:9px;color:#b9aaff}
+.upload-drop small{font-size:9px;color:#777e98;margin-top:14px}
+.upload-fields{margin-top:24px}.upload-fields label{display:flex;justify-content:space-between;font-size:10px;letter-spacing:1.3px;font-weight:800;color:#c5c7d8;margin:19px 2px 9px}
+.upload-fields label span{font-size:10px;letter-spacing:0;color:#81869d;font-weight:400}
+.upload-fields textarea{width:100%;min-height:100px;resize:vertical;background:#ffffff0c;border:1px solid #ffffff1b;border-radius:17px;padding:14px;color:white;outline:none;font-size:13px}
+.upload-fields textarea:focus{border-color:#9b8cff99;box-shadow:0 0 0 3px #9b8cff18}
+.caption-meta{display:flex;justify-content:space-between;color:#777d94;font-size:10px;padding:7px 4px}
+.upload-detail-row{display:flex;gap:9px}.upload-detail-row button{flex:1;background:#ffffff0c;border:1px solid #ffffff16;border-radius:14px;padding:14px 10px;text-align:left;font-size:15px}
+.upload-detail-row button span{font-size:11px;margin-left:6px}
+.upload-options{display:flex;align-items:center;justify-content:space-between;padding:15px 3px;border-bottom:1px solid #ffffff12}
+.upload-options b{font-size:12px}.upload-options small{display:block;color:#8d92a9;font-size:10px;margin-top:4px}
+.upload-options select{background:#27263c;color:white;border:1px solid #ffffff25;border-radius:11px;padding:9px;font-size:11px}
+.media-preview{margin-top:18px;padding:13px;border-radius:20px;background:#ffffff0c;border:1px solid #ffffff1a}
+.preview-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:12px}
+.preview-head button{background:transparent;color:#ff9cae;font-size:11px}
+.preview-frame{width:100%;max-height:310px;display:grid;place-items:center;background:#05060b;border-radius:14px;overflow:hidden}
+.preview-frame img,.preview-frame video{max-width:100%;max-height:310px;object-fit:contain}
+.selected-file{font-size:10px;color:#9da2b7;margin-top:9px;overflow-wrap:anywhere}
+.upload-progress{margin-top:17px;padding:15px;border:1px solid #ffffff1b;border-radius:16px;background:#ffffff0a}
+.progress-label{display:flex;justify-content:space-between;font-size:11px}.progress-track{height:6px;background:#ffffff1a;border-radius:8px;margin:12px 0;overflow:hidden}
+#progressFill{height:100%;width:0;background:linear-gradient(90deg,#8b7cff,#58d5ed);border-radius:8px;transition:width .25s}
+.upload-progress small{font-size:10px;color:#a0a5b9}
+.publish-button{width:100%;margin-top:22px;padding:16px;border-radius:17px;background:linear-gradient(110deg,#8d79f5,#438fc0,#b16bb9);background-size:200%;font-weight:800;font-size:14px;box-shadow:0 10px 28px #7665df44;transition:.25s}
+.publish-button:active{transform:scale(.97);filter:brightness(1.15)}
+.publish-button span:first-child{margin-right:9px}.publish-button span:last-child{float:right}
+.upload-footnote{text-align:center;font-size:9px;color:#777d92;line-height:1.6;margin:12px 12px 0}
+.upload-tab:focus-visible,.publish-button:focus-visible{outline:2px solid #b8aaff;outline-offset:3px}
+</style>
+
+
+<style>
+.settings-page{padding:22px 15px 36px;background:radial-gradient(ellipse at 88% 0%,#7563d82a,transparent 36%)}
+.settings-navhead{display:flex;align-items:center;justify-content:space-between;margin:4px 2px 18px}
+.settings-kicker{font-size:9px;letter-spacing:2px;color:#a99cff;font-weight:800;margin-bottom:6px}
+.settings-navhead h2{font-size:29px;letter-spacing:-1.1px}.settings-navhead h2 span{color:#b7aaff}
+.settings-help{width:37px;height:37px;border-radius:50%;background:#ffffff12;border:1px solid #ffffff20;font-weight:700}
+.settings-search{height:47px;border:1px solid #ffffff20;border-radius:15px;background:#ffffff0b;display:flex;align-items:center;gap:10px;padding:0 13px;margin-bottom:15px}
+.settings-search>span{font-size:24px;color:#a9a1ff}.settings-search input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:white;font-size:12px}.settings-search input::placeholder{color:#81869d}
+.settings-search kbd{font-size:9px;color:#8d92a9;border:1px solid #ffffff20;border-radius:6px;padding:4px 6px}
+.settings-profile-card{display:flex;align-items:center;gap:13px;padding:15px;border-radius:21px;background:linear-gradient(115deg,#8771e633,#3d9fc52a);border:1px solid #ffffff25;box-shadow:0 13px 28px #0003;cursor:pointer}
+.settings-profile-avatar{width:54px;height:54px;padding:2px;border-radius:18px;background:linear-gradient(135deg,#c6aaff,#58d9ef)}
+.settings-profile-avatar img{width:100%;height:100%;object-fit:cover;border-radius:16px}
+.settings-profile-copy{flex:1;min-width:0}.settings-profile-copy b{font-size:14px}.settings-profile-copy small,.settings-profile-copy em{display:block;font-size:10px;color:#b0b4c9;margin-top:4px;font-style:normal}.settings-profile-copy em{color:#8c92aa;font-size:9px}
+.settings-arrow{font-size:23px;color:#858ba4}
+.settings-quick-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:13px 0 23px}
+.settings-quick-grid button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;padding:12px 10px;border-radius:17px;background:#ffffff0b;border:1px solid #ffffff17;transition:.22s}
+.settings-quick-grid button:active,.settings-item:active{transform:scale(.97)}
+.quick-icon{width:32px;height:32px;border-radius:11px;display:grid;place-items:center;font-size:18px;background:#9b8cff26}
+.quick-icon.blue{background:#4db9e52b}.quick-icon.pink{background:#f17bb62b}
+.settings-quick-grid b{font-size:11px}.settings-quick-grid small{font-size:9px;color:#8d93aa}
+.settings-group{margin:0 0 20px}
+.settings-group-title{display:flex;justify-content:space-between;align-items:center;font-size:9px;letter-spacing:1.6px;color:#9298b0;font-weight:800;margin:0 5px 8px}
+.settings-group-title span{font-size:8px;color:#777e97;letter-spacing:1px}
+.settings-item{display:flex;align-items:center;gap:12px;padding:12px 10px;min-height:65px;border-bottom:1px solid #ffffff10;cursor:pointer;transition:.2s}
+.settings-item:first-of-type{border-top:1px solid #ffffff10}
+.setting-symbol{width:37px;height:37px;border-radius:13px;display:grid;place-items:center;font-size:17px;background:#9b8cff25;flex-shrink:0}
+.setting-symbol.blue{background:#4ebbe52b}.setting-symbol.orange{background:#f1a45b27}.setting-symbol.pink{background:#e979b12b}.setting-symbol.red{background:#ff66702a}.setting-symbol.green{background:#50ce9a27}
+.setting-text{flex:1;min-width:0}.setting-text b{font-size:12px;font-weight:650}.setting-text small{display:block;color:#9298ad;font-size:10px;margin-top:4px}
+.settings-detail{margin-top:10px;padding:17px;border-radius:21px;background:#ffffff0c;border:1px solid #ffffff20;animation:pageIn .3s ease}
+.detail-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}.detail-header button{background:#ffffff14;padding:8px 12px;border-radius:10px;font-size:11px}.detail-header span{font-size:9px;letter-spacing:1.5px;color:#a99cff}
+.settings-detail h3{font-size:22px}.settings-detail>p{font-size:11px;color:#9da2b7;margin:6px 0 16px}
+.detail-option{display:flex;align-items:center;justify-content:space-between;padding:13px 2px;border-bottom:1px solid #ffffff13;font-size:12px;gap:12px}
+.detail-option small{display:block;color:#9298ad;font-size:10px;margin-top:4px}
+.detail-option button,.detail-option select{background:#ffffff12;color:white;border:1px solid #ffffff22;border-radius:10px;padding:8px 10px;font-size:10px}
+.detail-option select option{background:#24243a}
+.settings-footer{display:flex;align-items:center;justify-content:center;gap:8px;color:#777e96;font-size:9px;letter-spacing:1px;padding:14px}
+.footer-mark{width:24px;height:24px;border-radius:8px;background:linear-gradient(135deg,#9d8cff,#4bbde1);display:grid;place-items:center;color:white;font-size:12px;font-weight:900}
+.settings-footer span:last-child{font-size:8px;margin-left:6px}
+.settings-empty{text-align:center;color:#858ba2;font-size:11px;padding:25px}
+</style>
+
+
+<style>
+/* Signature navigation system */
+body{padding-bottom:112px}
+.app-header{height:66px;padding:0 17px;display:flex;align-items:center;gap:15px}
+.logo{font-size:25px;letter-spacing:-1.4px;font-weight:850}
+.logo-dot{color:#a99cff}
+.menu-trigger{width:39px;height:39px;border-radius:14px;border:1px solid #ffffff20;background:#ffffff0c;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;cursor:pointer}
+.menu-trigger span{width:16px;height:1.7px;border-radius:5px;background:#f4f2ff;transition:.25s}
+.menu-trigger:active span:first-child{transform:translateY(2px) rotate(8deg)}
+.header-actions{margin-left:auto;display:flex;align-items:center;gap:9px}
+.header-action{position:relative;width:39px;height:39px;border-radius:14px;border:1px solid #ffffff20;background:#ffffff0c;display:grid;place-items:center;color:#f2efff}
+.header-action svg{width:20px;height:20px}
+.header-action i{position:absolute;width:7px;height:7px;border-radius:50%;background:#ff719f;right:8px;top:7px;box-shadow:0 0 10px #ff719f}
+.nav-dock{height:78px;width:min(95%,480px);bottom:12px;padding:6px 9px;display:flex;justify-content:space-around;gap:2px;border-radius:27px;background:rgba(20,23,42,.78);border:1px solid #ffffff36;backdrop-filter:blur(32px) saturate(190%);-webkit-backdrop-filter:blur(32px) saturate(190%);box-shadow:inset 0 1px 1px #ffffff38,0 15px 45px #000b}
+.nav-dock .navitem{position:relative;flex:1;min-width:0;height:62px;width:auto;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#9298b2;border-radius:19px}
+.nav-dock .navitem svg{width:22px;height:22px;transition:transform .3s}
+.nav-dock .navitem small{font-size:9px;letter-spacing:.2px;opacity:.8}
+.nav-dock .navitem.active{color:#fff;background:linear-gradient(145deg,#ffffff22,#ffffff06);transform:translateY(-3px);box-shadow:inset 0 1px 2px #ffffff38}
+.nav-dock .navitem.active:after{content:"";position:absolute;bottom:3px;width:13px;height:2px;border-radius:5px;background:#b8aaff;box-shadow:0 0 9px #a99cff}
+.nav-dock .create-nav{overflow:visible}
+.create-orb{width:43px;height:43px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(145deg,#a18cff,#5bc8ec 58%,#d77cbf);box-shadow:0 5px 18px #806de977,inset 0 1px 2px #ffffffa8;transition:.25s}
+.create-orb svg{width:23px!important;height:23px!important;stroke:white}
+.create-nav small{color:#dcd7ff}
+.create-nav:active .create-orb{transform:rotate(90deg) scale(.9)}
+.menu-scrim{position:fixed;inset:0;background:#03040ab0;backdrop-filter:blur(5px);z-index:90;opacity:0;visibility:hidden;transition:.3s}
+.menu-scrim.open{opacity:1;visibility:visible}
+.app-drawer{position:fixed;z-index:91;left:0;top:0;bottom:0;width:min(86vw,355px);padding:22px 17px 20px;background:linear-gradient(155deg,rgba(35,37,65,.97),rgba(12,15,29,.98));border-right:1px solid #ffffff2c;box-shadow:25px 0 70px #0009;backdrop-filter:blur(35px);transform:translateX(-105%);transition:transform .42s cubic-bezier(.2,.85,.25,1);display:flex;flex-direction:column;overflow-y:auto}
+.app-drawer.open{transform:translateX(0)}
+.drawer-top{display:flex;align-items:center;justify-content:space-between;margin:5px 0 24px}
+.drawer-brand{display:flex;align-items:center;gap:11px}.drawer-logo{width:42px;height:42px;border-radius:15px;display:grid;place-items:center;font-weight:900;font-size:20px;background:linear-gradient(140deg,#9d8aff,#4fc5e9);box-shadow:0 7px 22px #8271ee66}
+.drawer-brand b{display:block;font-size:14px}.drawer-brand small{display:block;color:#a2a7bf;font-size:10px;margin-top:3px}
+.drawer-close{width:34px;height:34px;border:1px solid #ffffff20;background:#ffffff10;border-radius:12px;color:white;font-size:22px}
+.drawer-user{display:flex;align-items:center;gap:11px;padding:12px;border:1px solid #ffffff20;border-radius:18px;background:linear-gradient(120deg,#8e7cff25,#52c5e51a);margin-bottom:22px}
+.drawer-user img{width:42px;height:42px;border-radius:14px;object-fit:cover}.drawer-user div{flex:1}.drawer-user b{font-size:12px}.drawer-user small{display:block;color:#9fa4bc;font-size:10px;margin-top:3px}.drawer-user>span{font-size:22px;color:#a4a9c0}
+.drawer-label{font-size:9px;letter-spacing:1.8px;color:#9298b5;font-weight:800;margin:3px 7px 8px}
+.drawer-link{display:flex;align-items:center;gap:12px;width:100%;padding:11px 9px;border:0;border-radius:14px;background:transparent;color:#f1f0fb;text-align:left;transition:.2s}
+.drawer-link:active{background:#ffffff18;transform:scale(.98)}
+.drawer-link>span{width:34px;height:34px;display:grid;place-items:center;border-radius:12px;background:#ffffff10;color:#c1b5ff;font-size:18px}
+.drawer-link b{font-size:12px;flex:1}.drawer-link small{font-size:9px;color:#858ca7;margin-left:auto}
+.drawer-link em{font-style:normal;font-size:9px;background:#a18aff;color:#fff;padding:3px 7px;border-radius:9px}
+.drawer-bottom{margin-top:auto;padding:16px 6px 4px;border-top:1px solid #ffffff18;color:#a7abc0;font-size:10px;display:flex;align-items:center;gap:7px}
+.drawer-bottom>span:last-child{margin-left:auto;color:#717995}
+.online-dot{width:7px;height:7px;border-radius:50%;background:#55d99b;box-shadow:0 0 9px #55d99b}
+@media(min-width:700px){.app-drawer{left:max(calc((100vw - 520px)/2),0px)}}
+</style>
+
+
+<style id="ultra-motion-pack">
+/* MAXIMUM MOTION PACK — layered, springy, but mindful of reduced-motion settings */
+:root{--motion-ease:cubic-bezier(.18,.9,.22,1);--motion-spring:cubic-bezier(.2,1.35,.35,1)}
+body{isolation:isolate}
+body:before,body:after{content:"";position:fixed;z-index:-1;pointer-events:none;border-radius:50%;filter:blur(55px);opacity:.23;animation:ambientDrift 16s ease-in-out infinite alternate}
+body:before{width:240px;height:240px;top:8%;left:-110px;background:#795cff}
+body:after{width:220px;height:220px;right:-100px;bottom:13%;background:#25c5df;animation-delay:-7s}
+@keyframes ambientDrift{0%{transform:translate3d(0,0,0) scale(.82)}50%{transform:translate3d(45px,-30px,0) scale(1.16)}100%{transform:translate3d(-15px,40px,0) scale(.94)}}
+.page.active{animation:pageMaterialize .58s var(--motion-ease) both}
+@keyframes pageMaterialize{0%{opacity:0;transform:translate3d(0,24px,0) scale(.985);filter:blur(8px)}65%{opacity:1;filter:blur(0)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+.page.active>*{animation:childCascade .55s var(--motion-ease) both}
+.page.active>*:nth-child(2){animation-delay:.045s}.page.active>*:nth-child(3){animation-delay:.09s}
+.page.active>*:nth-child(4){animation-delay:.135s}.page.active>*:nth-child(5){animation-delay:.18s}
+@keyframes childCascade{from{opacity:0;transform:translateY(17px)}to{opacity:1;transform:translateY(0)}}
+.app-header{animation:headerDrop .65s var(--motion-spring) both}
+@keyframes headerDrop{from{opacity:0;transform:translateY(-24px)}to{opacity:1;transform:translateY(0)}}
+.logo{animation:logoGlow 4s ease-in-out infinite alternate}
+@keyframes logoGlow{from{text-shadow:0 0 0 #a99cff00}to{text-shadow:0 0 18px #a99cff88}}
+.menu-trigger{transition:transform .35s var(--motion-spring),background .3s,box-shadow .3s}
+.menu-trigger:hover{transform:rotate(-7deg) scale(1.08);box-shadow:0 0 20px #a99cff55}
+.menu-trigger:active{transform:scale(.86) rotate(12deg)}
+.menu-trigger span:nth-child(1){transform-origin:left}.menu-trigger span:nth-child(3){transform-origin:right}
+.menu-trigger:active span:nth-child(1){transform:rotate(18deg)}.menu-trigger:active span:nth-child(3){transform:rotate(-18deg)}
+.header-action{transition:transform .35s var(--motion-spring),background .3s,box-shadow .3s}
+.header-action:hover{transform:translateY(-4px) rotate(7deg);box-shadow:0 8px 20px #8e7cff44}
+.header-action:active{transform:scale(.78)}
+.header-action i{animation:notificationPulse 1.8s ease-in-out infinite}
+@keyframes notificationPulse{0%,100%{box-shadow:0 0 0 0 #ff719f88}50%{box-shadow:0 0 0 7px #ff719f00}}
+.nav-dock{animation:dockRise .8s .12s var(--motion-spring) both}
+@keyframes dockRise{from{opacity:0;transform:translate(-50%,45px) scale(.82)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+.nav-dock .navitem{transition:transform .35s var(--motion-spring),color .25s,background .3s}
+.nav-dock .navitem svg{transition:transform .38s var(--motion-spring),filter .3s}
+.nav-dock .navitem:hover{transform:translateY(-5px)}
+.nav-dock .navitem:hover svg{transform:translateY(-3px) scale(1.13);filter:drop-shadow(0 0 7px #b6a8ff)}
+.nav-dock .navitem.active svg{animation:iconPop .48s var(--motion-spring)}
+@keyframes iconPop{0%{transform:scale(.55) rotate(-15deg)}65%{transform:scale(1.25) rotate(5deg)}100%{transform:scale(1) rotate(0)}}
+.nav-dock .navitem.active:after{animation:indicatorGrow .35s var(--motion-spring) both}
+@keyframes indicatorGrow{from{width:0;opacity:0}to{width:13px;opacity:1}}
+.create-orb{position:relative;overflow:hidden;animation:createFloat 3.5s ease-in-out infinite}
+.create-orb:before{content:"";position:absolute;inset:-50%;background:linear-gradient(110deg,transparent 35%,#ffffffaa 49%,transparent 62%);transform:translateX(-85%) rotate(18deg);animation:orbShine 3.2s ease-in-out infinite}
+@keyframes createFloat{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-5px) rotate(3deg)}}
+@keyframes orbShine{0%,35%{transform:translateX(-85%) rotate(18deg)}75%,100%{transform:translateX(85%) rotate(18deg)}}
+.app-drawer{transition:transform .55s var(--motion-ease),filter .45s}
+.app-drawer.open{animation:drawerBloom .55s var(--motion-ease)}
+@keyframes drawerBloom{0%{filter:blur(9px)}100%{filter:blur(0)}}
+.app-drawer.open .drawer-top,.app-drawer.open .drawer-user,.app-drawer.open .drawer-link{animation:drawerItems .48s var(--motion-spring) both}
+.app-drawer.open .drawer-user{animation-delay:.07s}
+.app-drawer.open .drawer-link:nth-of-type(1){animation-delay:.10s}.app-drawer.open .drawer-link:nth-of-type(2){animation-delay:.14s}
+.app-drawer.open .drawer-link:nth-of-type(3){animation-delay:.18s}.app-drawer.open .drawer-link:nth-of-type(4){animation-delay:.22s}
+.app-drawer.open .drawer-link:nth-of-type(5){animation-delay:.26s}.app-drawer.open .drawer-link:nth-of-type(6){animation-delay:.30s}
+.app-drawer.open .drawer-link:nth-of-type(7){animation-delay:.34s}.app-drawer.open .drawer-link:nth-of-type(8){animation-delay:.38s}
+@keyframes drawerItems{from{opacity:0;transform:translateX(-20px) scale(.97)}to{opacity:1;transform:translateX(0) scale(1)}}
+.drawer-link>span{transition:transform .35s var(--motion-spring),background .3s}
+.drawer-link:hover>span{transform:rotate(-12deg) scale(1.14);background:#a18aff35}
+.drawer-link:hover{background:#ffffff0c;transform:translateX(4px)}
+.drawer-close{transition:transform .35s var(--motion-spring)}.drawer-close:hover{transform:rotate(90deg) scale(1.1)}
+.settings-profile-card,.settings-quick-grid button,.settings-item,.feed-card,.story,.post,.reel-card{transition:transform .38s var(--motion-spring),box-shadow .35s,border-color .3s,background .3s}
+.settings-profile-card:hover,.settings-quick-grid button:hover,.feed-card:hover,.post:hover{transform:translateY(-4px);box-shadow:0 14px 35px #0004;border-color:#b7aaff55}
+.settings-item:hover{transform:translateX(5px);background:#ffffff09}
+.settings-quick-grid button:active,.settings-item:active,.drawer-link:active{transform:scale(.96)}
+button{ -webkit-tap-highlight-color:transparent}
+button:active{transition-duration:.08s}
+img{transition:filter .4s,transform .55s var(--motion-ease)}
+.story img,.story-ring img{transition:transform .45s var(--motion-spring),filter .4s}
+.story:hover img,.story-ring:hover img{transform:scale(1.09);filter:saturate(1.2)}
+.story:active{transform:scale(.94)}
+.story:before{animation:storyOrbit 7s linear infinite}
+@keyframes storyOrbit{to{transform:rotate(360deg)}}
+input,textarea,select{transition:border-color .25s,box-shadow .25s,background .25s}
+input:focus,textarea:focus,select:focus{outline:0;border-color:#a99cff!important;box-shadow:0 0 0 3px #a99cff24,0 0 22px #8d7cff20}
+.toggle{transition:background .28s,box-shadow .28s}
+.toggle:after{transition:transform .32s var(--motion-spring),box-shadow .3s}
+.toggle.on{box-shadow:0 0 14px #8e7cff44}
+.settings-detail{transform-origin:top center;animation:detailFlip .42s var(--motion-spring)}
+@keyframes detailFlip{from{opacity:0;transform:perspective(700px) rotateX(-9deg) translateY(15px)}to{opacity:1;transform:perspective(700px) rotateX(0) translateY(0)}}
+.settings-detail .detail-option{animation:optionSlide .35s var(--motion-ease) both}
+.settings-detail .detail-option:nth-child(2){animation-delay:.04s}.settings-detail .detail-option:nth-child(3){animation-delay:.08s}.settings-detail .detail-option:nth-child(4){animation-delay:.12s}
+@keyframes optionSlide{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:translateX(0)}}
+.toast,.notification-toast{animation:toastSpring .42s var(--motion-spring)}
+@keyframes toastSpring{from{opacity:0;transform:translate(-50%,18px) scale(.85)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+.skeleton,.shimmer{background-size:200% 100%;animation:shimmerFlow 1.8s linear infinite}
+@keyframes shimmerFlow{to{background-position:-200% 0}}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:linear-gradient(#a18aff,#54c5e8);border-radius:8px}
+@media(hover:none){.settings-profile-card:hover,.settings-quick-grid button:hover,.feed-card:hover,.post:hover{transform:none}}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}
+}
+</style>
+
+
+<style id="iphone-ultra-liquid-motion">
+:root{
+ --ultra-ease:cubic-bezier(.16,1,.3,1);
+ --ultra-spring:cubic-bezier(.22,1.45,.36,1);
+ --glass-line:rgba(255,255,255,.24);
+ --glass-fill:rgba(255,255,255,.075);
+ --glass-shadow:0 18px 55px rgba(0,0,0,.34),inset 0 1px 1px rgba(255,255,255,.28);
+}
+html{scroll-behavior:smooth;scroll-padding-top:90px}
+body{background-attachment:fixed;perspective:1200px}
+body:before,body:after{will-change:transform,opacity;filter:blur(65px) saturate(150%);opacity:.3}
+body:before{animation:liquidBlobA 19s ease-in-out infinite alternate}
+body:after{animation:liquidBlobB 23s ease-in-out infinite alternate}
+@keyframes liquidBlobA{0%{transform:translate3d(-15px,0,0) scale(.8) rotate(0)}35%{transform:translate3d(65px,45px,0) scale(1.28) rotate(90deg)}70%{transform:translate3d(20px,95px,0) scale(.94) rotate(180deg)}100%{transform:translate3d(-20px,30px,0) scale(1.14) rotate(270deg)}}
+@keyframes liquidBlobB{0%{transform:translate3d(0,0,0) scale(1) rotate(0)}45%{transform:translate3d(-65px,-55px,0) scale(1.3) rotate(-120deg)}100%{transform:translate3d(25px,-90px,0) scale(.82) rotate(-260deg)}}
+/* iOS-style glass sheen, edge highlights and soft refraction */
+.app-header,.nav-dock,.app-drawer,.settings-search,.settings-profile-card,.settings-quick-grid button,.settings-detail,.drawer-user{
+ backdrop-filter:blur(34px) saturate(185%);
+ -webkit-backdrop-filter:blur(34px) saturate(185%);
+ box-shadow:var(--glass-shadow);
+}
+.app-header{position:sticky;top:0;z-index:50;background:linear-gradient(180deg,rgba(18,20,38,.78),rgba(18,20,38,.35));border-bottom:1px solid rgba(255,255,255,.09)}
+.app-header:after,.nav-dock:before,.settings-profile-card:after,.settings-quick-grid button:after{
+ content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+ background:linear-gradient(125deg,rgba(255,255,255,.22),transparent 22%,transparent 68%,rgba(160,143,255,.12));
+ opacity:.7;
+}
+.nav-dock{overflow:visible;isolation:isolate}
+.nav-dock:after{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:linear-gradient(130deg,#ffffff8c,#a18aff66,#5bd5e855,#ffffff22);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.nav-dock .navitem{isolation:isolate}
+.nav-dock .navitem.active{background:radial-gradient(ellipse at 50% 0%,rgba(174,156,255,.3),rgba(255,255,255,.07) 65%);box-shadow:inset 0 1px 0 #ffffff55,0 7px 24px #927cff26}
+.nav-dock .navitem.active:before{content:"";position:absolute;inset:4px;border-radius:16px;background:linear-gradient(145deg,#ffffff17,transparent);z-index:-1;animation:activeGlassBloom .5s var(--ultra-ease)}
+@keyframes activeGlassBloom{from{opacity:0;transform:scale(.65)}to{opacity:1;transform:scale(1)}}
+.nav-dock .navitem.active svg{filter:drop-shadow(0 0 7px #c5b8ff);animation:iosIconBounce .58s var(--ultra-spring)}
+@keyframes iosIconBounce{0%{transform:scale(.55) translateY(5px) rotate(-12deg)}55%{transform:scale(1.28) translateY(-4px) rotate(5deg)}78%{transform:scale(.92)}100%{transform:scale(1) translateY(0) rotate(0)}}
+.create-orb{background:linear-gradient(135deg,#b7a5ff 0%,#7c7cff 38%,#59d7ed 72%,#d58ce8 100%);background-size:220% 220%;animation:orbColorFlow 5s ease infinite,createFloat 3.2s ease-in-out infinite;box-shadow:0 0 0 5px #a58aff16,0 0 28px #8f80ff85,inset 0 2px 5px #ffffffbd}
+@keyframes orbColorFlow{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.create-orb:after{content:"";position:absolute;inset:3px;border:1px solid #ffffff70;border-radius:13px;animation:orbInnerPulse 2.8s ease-in-out infinite}
+@keyframes orbInnerPulse{0%,100%{opacity:.35;transform:scale(.92)}50%{opacity:.9;transform:scale(1.04)}}
+/* Page transitions and scroll-driven reveal */
+.page{transform-origin:50% 20%;backface-visibility:hidden}
+.page.active{animation:iosPageEnter .68s var(--ultra-ease) both}
+@keyframes iosPageEnter{0%{opacity:0;transform:translate3d(0,32px,0) scale(.965) rotateX(3deg);filter:blur(12px)}55%{opacity:1;filter:blur(0)}78%{transform:translate3d(0,-3px,0) scale(1.003)}100%{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+.page.active>*{animation:iosCascade .66s var(--ultra-ease) both}
+.page.active>*:nth-child(2){animation-delay:.035s}.page.active>*:nth-child(3){animation-delay:.075s}.page.active>*:nth-child(4){animation-delay:.115s}.page.active>*:nth-child(5){animation-delay:.155s}.page.active>*:nth-child(6){animation-delay:.195s}.page.active>*:nth-child(7){animation-delay:.235s}
+@keyframes iosCascade{from{opacity:0;transform:translate3d(0,25px,0) scale(.975);filter:blur(4px)}to{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}}
+.motion-reveal{transition:opacity .8s var(--ultra-ease),transform .8s var(--ultra-ease),filter .8s}
+.motion-reveal:not(.motion-visible){filter:blur(5px)}
+.motion-reveal.motion-visible{filter:blur(0)}
+/* Elastic tap response across every control */
+button,.settings-item,.drawer-link,.settings-quick-grid button,.settings-profile-card,.story,.post,.feed-card{
+ transform:translateZ(0);transition:transform .42s var(--ultra-spring),box-shadow .4s,border-color .3s,filter .3s;
+}
+button:active,.settings-item:active,.drawer-link:active,.story:active{transform:scale(.91)!important;filter:brightness(1.25)}
+button:focus-visible{outline:2px solid #b5a5ff;outline-offset:3px}
+@media(hover:hover){
+ .settings-profile-card:hover,.settings-quick-grid button:hover,.post:hover,.feed-card:hover{transform:translateY(-6px) scale(1.012);box-shadow:0 22px 50px #0006,0 0 0 1px #b9aaff44}
+ .drawer-link:hover{transform:translateX(6px) scale(1.01)}
+ .header-action:hover{transform:translateY(-4px) rotate(-7deg) scale(1.06)}
+}
+/* Story rings, avatar halos and profile accents */
+.story:before,.story-ring:before{animation:storyHaloRotate 8s linear infinite}
+@keyframes storyHaloRotate{to{transform:rotate(360deg)}}
+.story img,.story-ring img{transition:transform .55s var(--ultra-spring),filter .4s}
+.story:hover img,.story-ring:hover img{transform:scale(1.13) rotate(2deg);filter:saturate(1.25) contrast(1.04)}
+/* Menu choreography */
+.app-drawer{transform:translateX(-110%) scale(.97);transform-origin:left center;transition:transform .62s var(--ultra-ease),filter .5s}
+.app-drawer.open{transform:translateX(0) scale(1);animation:drawerGlassIn .62s var(--ultra-ease)}
+@keyframes drawerGlassIn{0%{filter:blur(12px);box-shadow:0 0 0 #0000}100%{filter:blur(0);box-shadow:25px 0 70px #0009}}
+.menu-scrim.open{animation:scrimFade .42s ease both}
+@keyframes scrimFade{from{opacity:0;backdrop-filter:blur(0)}to{opacity:1;backdrop-filter:blur(8px)}}
+.app-drawer.open .drawer-link{animation:drawerStagger .55s var(--ultra-spring) both}
+.app-drawer.open .drawer-link:nth-of-type(1){animation-delay:.07s}.app-drawer.open .drawer-link:nth-of-type(2){animation-delay:.11s}.app-drawer.open .drawer-link:nth-of-type(3){animation-delay:.15s}.app-drawer.open .drawer-link:nth-of-type(4){animation-delay:.19s}.app-drawer.open .drawer-link:nth-of-type(5){animation-delay:.23s}.app-drawer.open .drawer-link:nth-of-type(6){animation-delay:.27s}.app-drawer.open .drawer-link:nth-of-type(7){animation-delay:.31s}.app-drawer.open .drawer-link:nth-of-type(8){animation-delay:.35s}
+@keyframes drawerStagger{0%{opacity:0;transform:translateX(-28px) scale(.92);filter:blur(5px)}70%{opacity:1;transform:translateX(4px) scale(1.015);filter:blur(0)}100%{opacity:1;transform:translateX(0) scale(1)}}
+/* Micro-interactions: toggle, search, upload and modal surfaces */
+.toggle{transition:background .35s,box-shadow .35s,transform .3s var(--ultra-spring)}
+.toggle:after{transition:transform .42s var(--ultra-spring),box-shadow .35s}
+.toggle:active{transform:scale(1.12)}
+.settings-search:focus-within{border-color:#b4a4ff88;box-shadow:0 0 0 4px #a18aff1c,0 12px 35px #0004;transform:translateY(-2px)}
+.settings-search{transition:transform .35s var(--ultra-spring),box-shadow .35s,border-color .3s}
+.settings-detail{animation:detailGlassFlip .55s var(--ultra-spring) both}
+@keyframes detailGlassFlip{0%{opacity:0;transform:perspective(900px) rotateX(-13deg) translateY(22px) scale(.96);filter:blur(7px)}75%{opacity:1;transform:perspective(900px) rotateX(2deg) translateY(-2px) scale(1.005);filter:blur(0)}100%{transform:perspective(900px) rotateX(0) translateY(0) scale(1)}}
+input:focus,textarea:focus,select:focus{box-shadow:0 0 0 4px #a99cff25,0 0 24px #a99cff24!important}
+img{will-change:transform}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+
+
+<style id="complete-liquid-glass-styles">
+.feature-head{display:flex;align-items:center;justify-content:space-between;padding:25px 17px 17px}
+.feature-head small{font-size:9px;letter-spacing:2px;color:#b6a7ff;font-weight:800}
+.feature-head h2{font-size:28px;letter-spacing:-1px;margin-top:5px}
+.feature-head h2 span{color:#b6a7ff}.feature-head p{font-size:11px;color:var(--muted);margin-top:6px}
+.round-glass,.call-orb,.meeting-orb{width:44px;height:44px;border-radius:16px;border:1px solid #ffffff2c;background:#ffffff12;color:white;font-size:23px;backdrop-filter:blur(20px);box-shadow:inset 0 1px 1px #ffffff35,0 8px 20px #0003}
+.message-tools{display:flex;gap:9px;padding:0 14px 12px}.message-tools input,.join-meeting input{flex:1;min-width:0;border:1px solid #ffffff20;border-radius:15px;background:#ffffff0c;color:white;padding:13px 15px;outline:none}.message-tools button{width:47px;border-radius:15px;background:#ffffff12;border:1px solid #ffffff20;color:white}
+.chat-filters{display:flex;gap:8px;overflow:auto;padding:0 14px 12px}.chat-filters button{white-space:nowrap;border:1px solid #ffffff1c;background:#ffffff09;color:#aeb2c6;border-radius:20px;padding:8px 13px;font-size:10px}.chat-filters button.selected{background:#a18aff35;color:white;border-color:#b5a6ff66}
+.chat-entry{width:calc(100% - 24px);text-align:left;color:white;position:relative}.chat-entry span{flex:1}.chat-entry small{display:block;color:#9da3b8;margin-top:5px;font-size:10px}.chat-entry time{font-size:9px;color:#8188a1}.unread-dot{width:7px;height:7px;border-radius:50%;background:#8e83ff}
+.conversation-panel{position:fixed;z-index:65;inset:0;background:linear-gradient(160deg,#171a31f5,#090b17fa);backdrop-filter:blur(35px);padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom);display:flex;flex-direction:column;animation:pageIn .35s ease}
+.conversation-head{height:60px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #ffffff20}.conversation-head img{width:35px;height:35px;border-radius:13px}.conversation-head b{flex:1;font-size:13px}.conversation-head button{border:0;background:#ffffff13;color:white;border-radius:12px;padding:9px 12px}
+.chat-messages{flex:1;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:18px 5px}.bubble{max-width:78%;padding:12px 14px;border-radius:18px;font-size:12px;animation:bubbleIn .35s cubic-bezier(.2,1.4,.3,1)}.bubble.received{align-self:flex-start;background:#ffffff14;border:1px solid #ffffff1b;border-bottom-left-radius:5px}.bubble.sent{align-self:flex-end;background:linear-gradient(135deg,#8171e7,#468fba);border-bottom-right-radius:5px}
+@keyframes bubbleIn{from{opacity:0;transform:translateY(10px) scale(.9)}to{opacity:1;transform:none}}
+.chat-compose{display:flex;gap:8px;padding:10px 0}.chat-compose input{flex:1;min-width:0;border:1px solid #ffffff20;background:#ffffff10;color:white;border-radius:20px;padding:12px 15px;outline:0}.chat-compose button{width:43px;border:0;border-radius:15px;background:#8f7cf1;color:white;font-size:18px}
+.glass-panel{margin:12px 14px;padding:20px;border:1px solid #ffffff25;border-radius:25px;background:linear-gradient(145deg,#ffffff14,#ffffff05);backdrop-filter:blur(26px) saturate(180%);box-shadow:inset 0 1px 1px #ffffff30,0 16px 40px #0004}
+.call-hero{text-align:center;padding:28px 18px}.call-rings{width:126px;height:126px;margin:2px auto 18px;position:relative;display:grid;place-items:center}.call-rings span{position:absolute;inset:0;border:1px solid #9e8cff66;border-radius:50%;animation:callWave 2.8s ease-out infinite}.call-rings span:nth-child(2){animation-delay:.9s}.call-rings span:nth-child(3){inset:23px;background:linear-gradient(140deg,#9b8aff,#4bbfe0);display:grid;place-items:center;font-size:30px;border:0;box-shadow:0 0 35px #9582ff88;animation:callFloat 3s ease-in-out infinite}
+@keyframes callWave{0%{transform:scale(.65);opacity:.8}100%{transform:scale(1.5);opacity:0}}@keyframes callFloat{50%{transform:translateY(-7px) scale(1.05)}}
+.call-hero h3,.meeting-create h3{font-size:18px}.call-hero p,.meeting-create p{font-size:11px;color:#aab0c6;margin:7px 0 18px}
+.call-hero-actions{display:flex;gap:9px;justify-content:center}.call-hero-actions button,.meeting-create>button,.join-meeting button{border:1px solid #ffffff24;background:linear-gradient(130deg,#8876ee,#4b9fc2);color:white;border-radius:14px;padding:12px 15px;font-size:11px;font-weight:700;box-shadow:0 8px 20px #6e62c844}
+.mini-section-title{font-size:9px;letter-spacing:1.8px;color:#a3a8bf;margin:24px 20px 8px}
+.recent-call,.activity-card{display:flex;align-items:center;gap:12px;width:calc(100% - 28px);margin:8px 14px;padding:12px;border:1px solid #ffffff18;border-radius:17px;background:#ffffff0b;color:white;text-align:left}
+.recent-call img,.activity-card img{width:43px;height:43px;border-radius:15px;object-fit:cover}.recent-call span,.activity-card span{flex:1;font-size:12px}.recent-call small,.activity-card small{display:block;font-size:10px;color:#9ba2b9;margin-top:4px}.recent-call strong,.activity-card i{font-style:normal;color:#b8aaff;font-size:18px}
+.call-screen{position:fixed;z-index:100;inset:0;background:#080a14;display:flex;flex-direction:column;align-items:center;justify-content:center;color:white;overflow:hidden;animation:pageIn .4s ease}.call-screen-bg{position:absolute;inset:-30%;background:radial-gradient(circle at 50% 35%,#7563c866,transparent 32%),radial-gradient(circle at 20% 80%,#28a9c533,transparent 30%);filter:blur(40px);animation:callBg 8s ease-in-out infinite alternate}.call-screen>*:not(.call-screen-bg){z-index:1}
+@keyframes callBg{to{transform:translate(8%, -5%) scale(1.2)}}
+.call-close{position:absolute;top:35px;right:25px;border:1px solid #ffffff30;background:#ffffff17;color:white;border-radius:14px;width:42px;height:42px;font-size:24px}
+.caller-avatar{width:130px;height:130px;padding:5px;border-radius:40px;background:linear-gradient(140deg,#b39cff,#4ed6ed);box-shadow:0 0 45px #8f7cff88;animation:callerPulse 2.8s ease-in-out infinite}.caller-avatar img{width:100%;height:100%;object-fit:cover;border-radius:36px}
+@keyframes callerPulse{50%{transform:scale(1.055);box-shadow:0 0 70px #8f7cffaa}}
+.call-screen h2{margin-top:25px;font-size:23px}.call-screen p{color:#aeb3c9;font-size:11px;margin-top:8px}
+.call-controls{display:flex;gap:14px;margin-top:75px}.call-controls button{width:58px;height:58px;border-radius:22px;border:1px solid #ffffff30;background:#ffffff17;color:white;font-size:20px}.call-controls small{display:block;font-size:8px;margin-top:4px}.call-controls .end-call{background:#ef536d;border:0}
+.demo-note{max-width:290px;text-align:center;color:#8d93a9;font-size:9px;margin:22px 20px}
+.meeting-create{text-align:center;padding:26px 18px}.meeting-icon{width:62px;height:62px;margin:0 auto 14px;border-radius:22px;display:grid;place-items:center;background:linear-gradient(140deg,#9d89ff,#52c8e6);font-size:25px;box-shadow:0 10px 25px #8b7aff55;animation:createFloat 3s ease-in-out infinite}
+.meeting-code{margin-top:14px;padding:12px;border-radius:12px;background:#ffffff13;letter-spacing:3px;font-weight:800;color:#c4b8ff}
+.join-meeting>div{display:flex;gap:8px;margin-top:12px}.join-meeting b{font-size:13px}
+.meeting-feature-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 14px}.meeting-feature-grid div{padding:17px;border-radius:18px;background:#ffffff0b;border:1px solid #ffffff18;font-size:20px;color:#b7a8ff}.meeting-feature-grid b{display:block;color:white;font-size:11px;margin-top:9px}.meeting-feature-grid small{display:block;color:#9ba1b7;font-size:9px;margin-top:4px}
+.activity-card{padding:13px}.activity-card i{width:34px;height:34px;display:grid;place-items:center;border-radius:12px;background:#a18aff20}
+.theme-mode-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:8px 0}
+.theme-mode{min-height:93px;border:1px solid #ffffff1b;border-radius:17px;background:#ffffff09;color:white;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;padding:11px;gap:5px;text-align:left}
+.theme-mode span{font-size:20px;color:#bbaaff}.theme-mode b{font-size:11px}.theme-mode small{font-size:8px;color:#9ba1b8}.theme-mode.selected{border-color:#b2a2ff99;background:linear-gradient(140deg,#a18aff32,#ffffff09);box-shadow:0 0 20px #927cff22}
+body.theme-light{background:radial-gradient(ellipse at 10% 0%,#dce7ff 0,transparent 40%),#eef1fa;color:#20243a}
+body.theme-light .app-header{background:#f4f6ffcc!important;color:#20243a}body.theme-light .nav-dock{background:#e9edfae8;color:#20243a}body.theme-light .navitem{color:#606984}body.theme-light .navitem.active{color:#262b46;background:#ffffffc9}
+body.theme-light .settings-item,body.theme-light .chatrow,body.theme-light .post,body.theme-light .settings-profile-card{color:#20243a;background:#ffffffa8;border-color:#cbd2e5}
+body.theme-light .settings-text,body.theme-light .feature-head p{color:#4c5571}body.theme-light .drawer-link{color:#20243a}
+body.theme-amoled{background:#000!important}body.theme-amoled .app-header,body.theme-amoled .nav-dock,body.theme-amoled .app-drawer{background:#050505ed!important}
+body.theme-ocean{background:radial-gradient(ellipse at 10% 0%,#075c86 0,transparent 40%),radial-gradient(ellipse at 100% 30%,#073b65 0,transparent 40%),#050d1b}
+body.theme-violet{background:radial-gradient(ellipse at 10% 0%,#56358f 0,transparent 40%),radial-gradient(ellipse at 100% 30%,#732e76 0,transparent 38%),#10091d}
+@media(max-width:390px){.theme-mode-grid{grid-template-columns:repeat(2,1fr)}.call-controls{gap:8px}.call-controls button{width:52px;height:54px}}
+@media(prefers-reduced-motion:reduce){.call-rings span,.caller-avatar,.meeting-icon{animation:none!important}}
+</style>
+
+
+<style id="full-immersive-liquid-glass">
+:root{--ultra-glass:rgba(255,255,255,.105);--ultra-edge:rgba(255,255,255,.32)}
+html,body{min-height:100%;overscroll-behavior-y:contain}
+body{background:
+ radial-gradient(ellipse at 12% 4%,rgba(92,105,190,.36),transparent 34%),
+ radial-gradient(ellipse at 92% 22%,rgba(150,70,180,.28),transparent 33%),
+ radial-gradient(ellipse at 52% 100%,rgba(42,147,190,.18),transparent 38%),
+ #070914!important}
+header,.bottom,.app-drawer,.glass-panel,.settings-card,.settings-profile-card,.settings-detail,.chatrow,.post,.upload-drop,.upload-switch,.theme-mode{
+ background-color:var(--ultra-glass);
+ border-color:var(--ultra-edge);
+ backdrop-filter:blur(36px) saturate(200%);
+ -webkit-backdrop-filter:blur(36px) saturate(200%);
+ box-shadow:inset 0 1px 1px rgba(255,255,255,.26),inset 0 -1px 0 rgba(255,255,255,.06),0 18px 50px rgba(0,0,0,.28);
+}
+header{padding-right:12px}
+.header-actions{display:flex;align-items:center;gap:8px}
+.header-action{width:36px;height:36px;border-radius:13px;display:grid;place-items:center;border:1px solid #ffffff2b;background:#ffffff12;color:white;position:relative;transition:transform .35s cubic-bezier(.2,1.4,.3,1),box-shadow .3s}
+.header-action svg{width:19px;height:19px}
+.header-action:active{transform:scale(.84)}
+.floating-fullscreen{position:fixed;right:12px;top:78px;z-index:75;display:flex;align-items:center;gap:5px;padding:8px 10px;border-radius:15px;border:1px solid #ffffff40;background:linear-gradient(135deg,rgba(255,255,255,.23),rgba(100,100,150,.13));color:#fff;backdrop-filter:blur(24px) saturate(190%);-webkit-backdrop-filter:blur(24px) saturate(190%);box-shadow:inset 0 1px 1px #ffffff55,0 8px 25px #0005;animation:fullFloat 4s ease-in-out infinite}
+.floating-fullscreen span{font-size:20px;line-height:1}.floating-fullscreen small{font-size:8px;letter-spacing:1px;font-weight:800}
+@keyframes fullFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+body.is-fullscreen .floating-fullscreen{top:12px}
+body.screen-bright{filter:brightness(1.18) saturate(1.08)}
+body.screen-bright .app-header,body.screen-bright .bottom,body.screen-bright .app-drawer{background-color:rgba(34,38,64,.82)}
+body.screen-bright:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;background:linear-gradient(130deg,#ffffff08,transparent 35%,#a9dfff08);mix-blend-mode:screen}
+body.fullscreen-ui{padding-bottom:calc(85px + env(safe-area-inset-bottom))}
+:fullscreen{background-color:#070914}
+:fullscreen body{max-width:none!important;width:100%;min-height:100vh}
+:fullscreen .floating-fullscreen{top:12px}
+@media(max-width:600px){.floating-fullscreen{right:9px;top:72px;padding:7px 9px}.header-actions{gap:5px}.screen-control{display:none}}
+@media(prefers-reduced-motion:reduce){.floating-fullscreen{animation:none}}
+</style>
+
+
+<style>
+.floating-brightness{position:fixed;right:12px;top:126px;z-index:75;width:38px;height:38px;border-radius:14px;border:1px solid #ffffff40;background:linear-gradient(135deg,#fff3,#8f83ff33);color:#fff;font-size:20px;backdrop-filter:blur(24px);box-shadow:inset 0 1px 1px #ffffff55,0 8px 22px #0005;animation:fullFloat 4.4s ease-in-out infinite reverse}
+body.is-fullscreen .floating-brightness{top:58px}
+</style>
+<meta name="description" content="VideoGram: video upload, reels, story, live, audio/video call."><link rel="canonical" href="https://murshidsk.me/"><link rel="manifest" href="manifest.webmanifest"></head>
+<body>
+
+<header class="app-header">
+<button class="menu-trigger" aria-label="Open menu" onclick="toggleAppMenu()"><span></span><span></span><span></span></button>
+<div class="logo">VideoGram<span class="logo-dot">.</span></div>
+<div class="header-actions">
+<button class="header-action" aria-label="Activity" onclick="openQuickPage('notifications')"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><i></i></button>
+<button class="header-action" aria-label="Messages" onclick="openQuickPage('messages')"><svg viewBox="0 0 24 24"><path d="M21 3 3 10l7 3 3 8z"/></svg></button>
+<button class="header-action screen-control" aria-label="Toggle fullscreen" title="Fullscreen" onclick="toggleAppFullscreen()"><svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/></svg></button>
+</div>
+</header>
+<button class="floating-brightness" onclick="toggleVisualBrightness()" aria-label="Toggle bright visuals" title="Bright visuals">☼</button>
+<button class="floating-fullscreen" onclick="toggleAppFullscreen()" aria-label="Enter or exit fullscreen" title="Fullscreen"><span>⛶</span><small>FULL</small></button>
+
+<!-- HOME -->
+<section class="page active" id="home">
+<div class="stories">
+<div class="story"><div class="ring"><img src="https://i.pravatar.cc/100?img=11"></div><small>Your story</small></div>
+
+
+
+
+
+</div>
+
+<div id="feed"></div>
+</section>
+
+<!-- REELS -->
+<section class="page" id="reels">
+<div class="reel">
+<img src="https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=900">
+<div class="reelinfo"><b>@travel_world</b><p>Beautiful world 🌍✨</p></div>
+</div>
+</section>
+
+<!-- MESSAGES -->
+<section class="page messenger-page" id="messages">
+ <div class="feature-head"><div><small>CONNECT YOUR WORLD</small><h2>Messages <span>✦</span></h2><p>Chats, voice notes and calls in one place.</p></div><button class="round-glass" onclick="toast('New message composer opened')">＋</button></div>
+ <div class="message-tools"><input placeholder="⌕  Search conversations" oninput="filterChats(this.value)"><button onclick="openQuickPage('calls')">☎</button></div>
+ <div class="chat-filters"><button class="selected">All chats</button><button onclick="toast('Unread filter')">Unread</button><button onclick="toast('Groups filter')">Groups</button><button onclick="toast('Requests filter')">Requests</button></div>
+ <div id="chatList">
+  <button class="chatrow chat-entry" onclick="openConversation('Alex','12')"><img src="https://i.pravatar.cc/100?img=12"><span><b>Alex</b><small>Hey! How are you?</small></span><time>2m</time><i class="unread-dot"></i></button>
+  <button class="chatrow chat-entry" onclick="openConversation('Sophia','13')"><img src="https://i.pravatar.cc/100?img=13"><span><b>Sophia</b><small>Sent a photo ❤️</small></span><time>18m</time></button>
+  <button class="chatrow chat-entry" onclick="openConversation('David','14')"><img src="https://i.pravatar.cc/100?img=14"><span><b>David</b><small>Good morning!</small></span><time>1h</time></button>
+  <button class="chatrow chat-entry" onclick="openConversation('Emma Group','15')"><img src="https://i.pravatar.cc/100?img=15"><span><b>Weekend Crew</b><small>Emma: See you soon ✨</small></span><time>3h</time></button>
+ </div>
+ <div id="conversationPanel" class="conversation-panel" hidden>
+  <div class="conversation-head"><button onclick="closeConversation()">‹</button><img id="conversationAvatar" src=""><b id="conversationName">Chat</b><button onclick="startCall('voice')">☎</button><button onclick="startCall('video')">▣</button></div>
+  <div class="chat-messages" id="chatMessages"><div class="bubble received">Hey! How are you?</div><div class="bubble sent">Doing great! ✨</div></div>
+  <form class="chat-compose" onsubmit="sendChatMessage(event)"><button type="button" onclick="toast('Attach menu opened')">＋</button><input id="chatInput" placeholder="Write a message..." autocomplete="off"><button type="submit">➤</button></form>
+ </div>
+</section>
+
+<!-- EXPLORE -->
+<section class="page" id="explore">
+<div class="searchbox">⌕ Search people, tags and places</div>
+<div class="grid" id="exploregrid"></div>
+</section>
+
+
+
+
+<section class="page calls-page" id="calls">
+ <div class="feature-head"><div><small>STAY CLOSE</small><h2>Calls <span>✦</span></h2><p>Voice and video call space.</p></div><div class="call-orb">☎</div></div>
+ <div class="call-hero glass-panel"><div class="call-rings"><span></span><span></span><span>☎</span></div><h3>Make a connection</h3><p>Start a private voice or video call with someone.</p><div class="call-hero-actions"><button onclick="startCall('voice')">☎ Voice call</button><button onclick="startCall('video')">▣ Video call</button></div></div>
+ <h3 class="mini-section-title">RECENT CALLS</h3>
+ <button class="recent-call" onclick="startCall('voice')"><img src="https://i.pravatar.cc/100?img=12"><span><b>Alex</b><small>Voice call · Today</small></span><strong>☎</strong></button>
+ <button class="recent-call" onclick="startCall('video')"><img src="https://i.pravatar.cc/100?img=13"><span><b>Sophia</b><small>Video call · Yesterday</small></span><strong>▣</strong></button>
+ <div class="call-screen" id="callScreen" hidden>
+  <div class="call-screen-bg"></div><button class="call-close" onclick="endCall()">×</button><div class="caller-avatar"><img src="https://i.pravatar.cc/180?img=12"></div><h2 id="callTitle">Calling Alex…</h2><p id="callStatus">Connecting · Demo interface</p>
+  <div class="call-controls"><button onclick="toggleCallControl(this)">♩<small>Mute</small></button><button onclick="toggleCallControl(this)">◉<small>Speaker</small></button><button onclick="toggleCallControl(this)">▣<small>Camera</small></button><button class="end-call" onclick="endCall()">☎<small>End</small></button></div>
+  <small class="demo-note">Visual prototype only — real calls need a secure real-time calling service.</small>
+ </div>
+</section>
+<section class="page meetings-page" id="meetings">
+ <div class="feature-head"><div><small>TOGETHER, ANYWHERE</small><h2>Meetings <span>✦</span></h2><p>Private rooms for group conversations.</p></div><div class="meeting-orb">◉</div></div>
+ <div class="meeting-create glass-panel"><div class="meeting-icon">✦</div><h3>Create a meeting room</h3><p>Set up a room and invite people with a shareable code.</p><button onclick="createMeeting()">＋ Create new meeting</button><div id="meetingCode" class="meeting-code" hidden></div></div>
+ <div class="join-meeting glass-panel"><b>Join with a code</b><div><input id="meetingInput" placeholder="Enter meeting code"><button onclick="joinMeeting()">Join</button></div></div>
+ <h3 class="mini-section-title">MEETING FEATURES</h3>
+ <div class="meeting-feature-grid"><div>▣<b>Video rooms</b><small>Group video layout</small></div><div>♩<b>Voice rooms</b><small>Audio-first chats</small></div><div>⌁<b>Screen share</b><small>Share your screen</small></div><div>✉<b>Room chat</b><small>Messages in a room</small></div></div>
+ <p class="demo-note">Meeting controls are UI previews. Real multi-user meetings require WebRTC infrastructure and a signaling service.</p>
+</section>
+<section class="page activity-page" id="notifications">
+ <div class="feature-head"><div><small>YOUR SOCIAL SPACE</small><h2>Activity <span>✦</span></h2><p>Everything happening around you.</p></div><button class="round-glass" onclick="toast('All activity marked as read')">✓</button></div>
+ <div class="activity-card"><img src="https://i.pravatar.cc/100?img=12"><span><b>Alex</b> liked your latest post.<small>2 minutes ago</small></span><i>♥</i></div>
+ <div class="activity-card"><img src="https://i.pravatar.cc/100?img=13"><span><b>Sophia</b> started following you.<small>18 minutes ago</small></span><i>＋</i></div>
+ <div class="activity-card"><img src="https://i.pravatar.cc/100?img=14"><span><b>David</b> mentioned you in a comment.<small>1 hour ago</small></span><i>＠</i></div>
+</section>
+<section class="page settings-page" id="settings">
+<div class="settings-card display-control-card">
+ <div style="font-weight:800;margin-bottom:6px">Immersive Display</div>
+ <div style="font-size:11px;color:var(--muted);margin-bottom:12px">Fullscreen view and brighter app visuals</div>
+ <div style="display:flex;gap:9px;flex-wrap:wrap">
+  <button onclick="toggleAppFullscreen()" style="border:1px solid #ffffff35;background:#ffffff16;color:white;padding:11px 14px;border-radius:14px">⛶ Fullscreen</button>
+  <button onclick="toggleVisualBrightness()" style="border:1px solid #ffffff35;background:#ffffff16;color:white;padding:11px 14px;border-radius:14px">☼ Bright visuals</button>
+ </div>
+</div>
+
+ <div class="settings-navhead">
+  <div><div class="settings-kicker">YOUR EXPERIENCE</div><h2>Settings <span>✦</span></h2></div>
+  <button class="settings-help" onclick="toast('Help center opened')">?</button>
+ </div>
+ <div class="settings-search"><span>⌕</span><input id="settingsSearch" placeholder="Search settings..." oninput="filterSettings(this.value)"><kbd>⌘ K</kbd></div>
+ <div class="settings-profile-card" onclick="openSettingDetail('account')">
+  <div class="settings-profile-avatar"><img src="https://i.pravatar.cc/120?img=11"></div>
+  <div class="settings-profile-copy"><b>Your account</b><small>@your_username · Personal profile</small><em>Manage profile and account details</em></div>
+  <span class="settings-arrow">›</span>
+ </div>
+ <div class="settings-quick-grid">
+  <button onclick="openSettingDetail('privacy')"><span class="quick-icon purple">◈</span><b>Privacy</b><small>Who sees you</small></button>
+  <button onclick="openSettingDetail('security')"><span class="quick-icon blue">⌑</span><b>Security</b><small>Protect account</small></button>
+  <button onclick="openSettingDetail('notifications')"><span class="quick-icon pink">♧</span><b>Alerts</b><small>Stay updated</small></button>
+ </div>
+ <div class="settings-group" data-search="account center profile edit personal information username password login">
+  <div class="settings-group-title">ACCOUNT CENTER <span>MANAGE</span></div>
+  <div class="settings-item" onclick="openSettingDetail('edit-profile')"><span class="setting-symbol violet">♙</span><span class="setting-text"><b>Edit profile</b><small>Name, username, bio and profile photo</small></span><span class="settings-arrow">›</span></div>
+  <div class="settings-item" onclick="openSettingDetail('account')"><span class="setting-symbol blue">◎</span><span class="setting-text"><b>Personal information</b><small>Email, phone and date of birth</small></span><span class="settings-arrow">›</span></div>
+  <div class="settings-item" onclick="openSettingDetail('password')"><span class="setting-symbol orange">⌑</span><span class="setting-text"><b>Password and login</b><small>Change password and login activity</small></span><span class="settings-arrow">›</span></div>
+ </div>
+ <div class="settings-group" data-search="privacy private account comments mentions tags blocked hidden">
+  <div class="settings-group-title">PRIVACY & SAFETY <span>CONTROL</span></div>
+  <div class="settings-item" onclick="openSettingDetail('privacy')"><span class="setting-symbol violet">◈</span><span class="setting-text"><b>Account privacy</b><small>Private account and audience controls</small></span><span class="settings-arrow">›</span></div>
+  <div class="settings-item" onclick="openSettingDetail('interactions')"><span class="setting-symbol pink">♡</span><span class="setting-text"><b>Interactions</b><small>Comments, mentions and tags</small></span><span class="settings-arrow">›</span></div>
+  <div class="settings-item" onclick="openSettingDetail('blocked')"><span class="setting-symbol red">⊘</span><span class="setting-text"><b>Blocked accounts</b><small>Manage accounts you blocked</small></span><span class="settings-arrow">›</span></div>
+ </div>
+ <div class="settings-group" data-search="notifications push email likes comments follows messages">
+  <div class="settings-group-title">PREFERENCES <span>CUSTOMIZE</span></div>
+  <div class="settings-item" onclick="openSettingDetail('notifications')"><span class="setting-symbol blue">♧</span><span class="setting-text"><b>Notifications</b><small>Push, email and in-app alerts</small></span><span class="settings-arrow">›</span></div>
+  <div class="settings-item" onclick="openSettingDetail('appearance')"><span class="setting-symbol violet">☼</span><span class="setting-text"><b>Appearance</b><small>Theme, colors and display</small></span><span class="settings-arrow">›</span></div>
+  <div class="settings-item" onclick="openSettingDetail('language')"><span class="setting-symbol green">文</span><span class="setting-text"><b>Language</b><small>App language and translation</small></span><span class="settings-arrow">›</span></div>
+  <div class="settings-item" onclick="openSettingDetail('accessibility')"><span class="setting-symbol orange">◉</span><span class="setting-text"><b>Accessibility</b><small>Motion, text size and contrast</small></span><span class="settings-arrow">›</span></div>
+ </div>
+ 
+ <div class="settings-group" data-search="theme dark light amoled midnight ocean violet mode appearance">
+  <div class="settings-group-title">DISPLAY MODES <span>LIVE THEME</span></div>
+  <div class="theme-mode-grid">
+   <button class="theme-mode selected" onclick="setAppTheme('dark',this)"><span>☾</span><b>Dark</b><small>Deep night glass</small></button>
+   <button class="theme-mode" onclick="setAppTheme('light',this)"><span>☼</span><b>Light</b><small>Soft bright glass</small></button>
+   <button class="theme-mode" onclick="setAppTheme('amoled',this)"><span>◐</span><b>AMOLED</b><small>True black</small></button>
+   <button class="theme-mode" onclick="setAppTheme('ocean',this)"><span>≈</span><b>Ocean</b><small>Blue liquid</small></button>
+   <button class="theme-mode" onclick="setAppTheme('violet',this)"><span>✦</span><b>Violet</b><small>Purple glow</small></button>
+   <button class="theme-mode" onclick="setAppTheme('system',this)"><span>◑</span><b>System</b><small>Device preference</small></button>
+  </div>
+ </div>
+<div class="settings-group" data-search="media upload data saver autoplay quality storage">
+  <div class="settings-group-title">MEDIA & DATA <span>SMART</span></div>
+  <div class="settings-item" onclick="openSettingDetail('media')"><span class="setting-symbol pink">▷</span><span class="setting-text"><b>Media quality</b><small>Autoplay, uploads and data usage</small></span><span class="settings-arrow">›</span></div>
+  <div class="settings-item" onclick="openSettingDetail('saved')"><span class="setting-symbol blue">▣</span><span class="setting-text"><b>Saved and archive</b><small>Collections, stories and posts</small></span><span class="settings-arrow">›</span></div>
+ </div>
+ <div class="settings-group" data-search="help support report about terms privacy policy">
+  <div class="settings-group-title">SUPPORT & ABOUT <span>INFO</span></div>
+  <div class="settings-item" onclick="openSettingDetail('help')"><span class="setting-symbol green">ⓘ</span><span class="setting-text"><b>Help and support</b><small>Help center and report a problem</small></span><span class="settings-arrow">›</span></div>
+  <div class="settings-item" onclick="openSettingDetail('about')"><span class="setting-symbol violet">✦</span><span class="setting-text"><b>About VideoGram</b><small>Version, terms and privacy policy</small></span><span class="settings-arrow">›</span></div>
+ </div>
+ <div id="settingsDetail" class="settings-detail" hidden>
+  <div class="detail-header"><button onclick="closeSettingDetail()">‹ Back</button><span id="detailEyebrow">SETTINGS</span></div>
+  <h3 id="detailTitle">Account</h3><p id="detailDescription">Manage your preferences.</p>
+  <div id="detailContent"></div>
+ </div>
+ <div class="settings-footer"><span class="footer-mark">S.</span><b>SOCIAL</b><span>VERSION 2.1 · LIQUID GLASS</span></div>
+</section>
+
+
+
+<section class="page upload-page" id="upload">
+ <div class="upload-top">
+  <div><div class="upload-eyebrow">CREATE SOMETHING</div><h2>Upload Studio <span>✦</span></h2><p>Your next moment starts here.</p></div>
+  <div class="upload-avatar">＋</div>
+ </div>
+ <div class="upload-switch">
+  <button class="upload-tab active" data-kind="video" onclick="switchUpload('video',this)">▶ <span>Video</span></button>
+  <button class="upload-tab" data-kind="photo" onclick="switchUpload('photo',this)">▧ <span>Photo</span></button>
+  <button class="upload-tab" data-kind="story" onclick="switchUpload('story',this)">◉ <span>Story</span></button>
+ </div>
+ <div class="upload-drop" id="uploadDrop" onclick="document.getElementById('mediaPicker').click()" ondragover="event.preventDefault();this.classList.add('dragging')" ondragleave="this.classList.remove('dragging')" ondrop="dropMedia(event)">
+  <input id="mediaPicker" type="file" accept="video/*" hidden onchange="selectMedia(this.files[0])">
+  <div class="upload-orbit"><div class="upload-cloud">↑</div><i></i><b></b></div>
+  <h3 id="dropTitle">Drop your video here</h3>
+  <p id="dropDesc">Choose a clip from your device to begin creating.</p>
+  <span class="choose-file">Choose from device <span>↗</span></span>
+  <small>MP4 · MOV · WEBM · Your media stays on your device in this preview</small>
+ </div>
+ <div class="media-preview" id="mediaPreview" hidden>
+  <div class="preview-head"><b>Media preview</b><button onclick="clearMedia()">Remove ×</button></div>
+  <div class="preview-frame" id="previewFrame"></div>
+  <div class="selected-file" id="selectedFile"></div>
+ </div>
+ <div class="upload-fields">
+  <label>CAPTION <span>Tell your story</span></label>
+  <textarea id="uploadCaption" placeholder="Write a caption that captures the moment..." maxlength="2200"></textarea>
+  <div class="caption-meta"><span>Add a little personality ✨</span><span id="captionCount">0 / 2200</span></div>
+  <label>ADD DETAILS</label>
+  <div class="upload-detail-row">
+   <button onclick="toast('Tag people feature selected')">♙ <span>Tag people</span> ›</button>
+   <button onclick="toast('Add location feature selected')">⌖ <span>Add location</span> ›</button>
+  </div>
+  <div class="upload-options">
+   <div><b>Audience</b><small>Choose who can see this post</small></div>
+   <select id="audience"><option>Everyone</option><option>Followers</option><option>Only me</option></select>
+  </div>
+  <div class="upload-options">
+   <div><b>Allow comments</b><small>People can respond to your post</small></div>
+   <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+  </div>
+ </div>
+ <div class="upload-progress" id="uploadProgress" hidden>
+  <div class="progress-label"><b>Preparing your post</b><span id="progressPercent">0%</span></div>
+  <div class="progress-track"><div id="progressFill"></div></div>
+  <small id="progressText">Getting everything ready...</small>
+ </div>
+ <button class="publish-button" onclick="publishPreview()"><span>✦</span> Publish preview <span>↗</span></button>
+ <p class="upload-footnote">This is a front-end preview. Real publishing needs a connected backend and media storage.</p>
+</section>
+
+<!-- PROFILE -->
+<section class="page" id="profile">
+<div class="profilehead">
+<img class="bigavatar" src="https://i.pravatar.cc/150?img=11">
+<h3 style="margin-top:10px">Your Profile</h3>
+<p style="color:#aaa;font-size:12px;margin-top:5px">@your_username</p>
+<div class="stats">
+<div><b>24</b>Posts</div><div><b>1.2K</b>Followers</div><div><b>580</b>Following</div>
+</div>
+<p>Welcome to my world ✨</p>
+</div>
+<div class="grid" id="profilegrid"></div>
+</section>
+
+<nav class="bottom nav-dock" aria-label="Main navigation">
+<button class="navitem active" data-page="home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-7H9v7H3z"/></svg><small>Home</small></button>
+<button class="navitem" data-page="explore" aria-label="Explore"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><small>Explore</small></button>
+<button class="navitem create-nav" data-page="upload" aria-label="Create"><span class="create-orb"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span><small>Create</small></button>
+<button class="navitem" data-page="reels" aria-label="Reels"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="m10 8 6 4-6 4z"/></svg><small>Reels</small></button>
+<button class="navitem" data-page="profile" aria-label="Profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M4 21c1-5 15-5 16 0"/></svg><small>Profile</small></button>
+</nav>
+<div class="menu-scrim" id="menuScrim" onclick="closeAppMenu()"></div>
+<aside class="app-drawer" id="appDrawer" aria-label="More menu">
+ <div class="drawer-top"><div class="drawer-brand"><span class="drawer-logo">S.</span><div><b>VideoGram Space</b><small>Your world, your way</small></div></div><button class="drawer-close" onclick="closeAppMenu()">×</button></div>
+ <div class="drawer-user" onclick="openQuickPage('profile');closeAppMenu()"><img src="https://i.pravatar.cc/100?img=11"><div><b>Your profile</b><small>@your_username</small></div><span>›</span></div>
+ <div class="drawer-label">DISCOVER</div>
+ <button class="drawer-link" onclick="openQuickPage('home');closeAppMenu()"><span>⌂</span><b>Home feed</b><small>Fresh posts</small></button>
+ <button class="drawer-link" onclick="openQuickPage('explore');closeAppMenu()"><span>⌕</span><b>Explore</b><small>Find something new</small></button>
+ <button class="drawer-link" onclick="openQuickPage('reels');closeAppMenu()"><span>▷</span><b>Reels</b><small>Short videos</small></button>
+ <button class="drawer-link" onclick="openQuickPage('messages');closeAppMenu()"><span>✉</span><b>Messages</b><small>Chats and conversations</small><em>2</em></button>
+ <div class="drawer-label">YOUR SPACE</div>
+ <button class="drawer-link" onclick="openQuickPage('upload');closeAppMenu()"><span>＋</span><b>Create post</b><small>Share a moment</small></button>
+ <button class="drawer-link" onclick="openQuickPage('saved');closeAppMenu()"><span>▣</span><b>Saved collection</b><small>Your bookmarks</small></button>
+ <button class="drawer-link" onclick="openQuickPage('notifications');closeAppMenu()"><span>♧</span><b>Activity</b><small>Likes and updates</small></button>
+ <button class="drawer-link" onclick="openQuickPage('settings');closeAppMenu()"><span>⚙</span><b>Settings</b><small>Privacy and preferences</small></button>
+ 
+ <div class="drawer-label">COMMUNICATE</div>
+ <button class="drawer-link" onclick="openQuickPage('calls');closeAppMenu()"><span>☎</span><b>Voice & video calls</b><small>Call friends</small></button>
+ <button class="drawer-link" onclick="openQuickPage('meetings');closeAppMenu()"><span>◉</span><b>Meetings</b><small>Group rooms</small></button>
+ <button class="drawer-link" onclick="openQuickPage('notifications');closeAppMenu()"><span>♡</span><b>Activity center</b><small>All updates</small></button>
+<div class="drawer-bottom"><span class="online-dot"></span> All caught up <span>v2.1</span></div>
+</aside>
+
+<script>
+const posts=[]; // demo data deleted V10 — real Firebase posts via wire.js
+const feed=document.getElementById('feed');
+posts.forEach(p=>{
+feed.innerHTML+=`
+<article class="post">
+<div class="posthead">
+<img class="avatar" src="https://i.pravatar.cc/100?img=${p.id}">
+<div><div class="user">${p.name}</div><div class="sub">${p.place}</div></div><div class="more">•••</div>
+</div>
+<img class="photo" src="https://images.unsplash.com/${p.img}?w=900">
+<div class="actions">
+<svg onclick="like(this)" viewBox="0 0 24 24"><path d="M12 21s-9-5.5-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.5-9 12-9 12z"/></svg>
+<svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-9 8.5 9 9 0 0 1-4-.9L3 21l1.9-4.5A8 8 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5z"/></svg>
+<svg viewBox="0 0 24 24"><path d="M21 3 3 10l7 3 3 8z"/></svg>
+<svg class="save" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+</div>
+<div class="info"><div class="like">${p.likes} likes</div><b>${p.name}</b> ${p.caption}<div class="comment">View all comments</div></div>
+</article>`;
+});
+
+let toastTimer;
+function toast(message){
+ const el=document.getElementById('toast'); el.textContent=message; el.classList.add('show');
+ clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),1900);
+}
+function toggleSetting(row){
+ const t=row.querySelector('.toggle'); if(t){t.classList.toggle('on');toast(t.classList.contains('on')?'Setting enabled':'Setting disabled');}
+}
+function like(el){
+ el.style.fill=el.style.fill?'':'#ff3040';
+ el.style.stroke='#ff3040';
+  toast('Liked');
+ el.style.transform='scale(1.25)';
+ setTimeout(()=>el.style.transform='',200);
+}
+
+const images=[]; // demo data deleted V10
+['exploregrid','profilegrid'].forEach(id=>{
+ document.getElementById(id).innerHTML=images.map(x=>
+ `<img src="https://images.unsplash.com/${x}?w=400">`).join('');
+});
+
+document.querySelectorAll('.navitem').forEach(item=>{
+ item.onclick=()=>{
+  document.querySelectorAll('.navitem').forEach(x=>x.classList.remove('active'));
+  item.classList.add('active');
+  const target=document.getElementById(item.dataset.page);
+  if(target){
+   document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+   target.classList.add('active');
+   window.scrollTo({top:0,behavior:'smooth'});
+  }
+  toast(item.dataset.page==='settings'?'Settings':item.dataset.page.charAt(0).toUpperCase()+item.dataset.page.slice(1));
+ };
+});
+</script>
+<div class="action-toast" id="toast"></div>
+
+<script>
+let uploadKind='video', selectedObjectUrl=null, selectedMedia=null;
+function switchUpload(kind,button){
+ uploadKind=kind;
+ document.querySelectorAll('.upload-tab').forEach(x=>x.classList.remove('active'));
+ button.classList.add('active');
+ const picker=document.getElementById('mediaPicker');
+ const titles={video:['Drop your video here','Choose a clip from your device to begin creating.','video/*'],
+ photo:['Drop your photo here','Choose an image and make it your moment.','image/*'],
+ story:['Add to your story','Choose a photo or video for your story.','image/*,video/*']};
+ document.getElementById('dropTitle').textContent=titles[kind][0];
+ document.getElementById('dropDesc').textContent=titles[kind][1];
+ picker.accept=titles[kind][2];
+}
+function dropMedia(event){
+ event.preventDefault();document.getElementById('uploadDrop').classList.remove('dragging');
+ const f=event.dataTransfer.files[0];if(f)selectMedia(f);
+}
+function selectMedia(file){
+ if(!file)return;
+ const isVideo=file.type.startsWith('video/'),isImage=file.type.startsWith('image/');
+ if((uploadKind==='video'&&!isVideo)||(uploadKind==='photo'&&!isImage)||(uploadKind==='story'&&!isVideo&&!isImage)){
+  toast('Please choose the right media type');return;
+ }
+ if(selectedObjectUrl)URL.revokeObjectURL(selectedObjectUrl);
+ selectedMedia=file;selectedObjectUrl=URL.createObjectURL(file);
+ const frame=document.getElementById('previewFrame');
+ frame.innerHTML='';
+ const media=document.createElement(isVideo?'video':'img');
+ media.src=selectedObjectUrl;
+ if(isVideo){media.controls=true;media.playsInline=true}
+ else media.alt='Selected photo preview';
+ frame.appendChild(media);
+ document.getElementById('selectedFile').textContent=file.name+' · '+(file.size/1024/1024).toFixed(2)+' MB';
+ document.getElementById('mediaPreview').hidden=false;
+ toast('Media added to preview');
+}
+function clearMedia(){
+ if(selectedObjectUrl)URL.revokeObjectURL(selectedObjectUrl);
+ selectedObjectUrl=null;selectedMedia=null;
+ document.getElementById('mediaPreview').hidden=true;
+ document.getElementById('mediaPicker').value='';
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ const c=document.getElementById('uploadCaption');
+ if(c)c.addEventListener('input',()=>document.getElementById('captionCount').textContent=c.value.length+' / 2200');
+});
+function publishPreview(){
+ if(!selectedMedia){toast('Choose a photo or video first');return}
+ const progress=document.getElementById('uploadProgress'),fill=document.getElementById('progressFill'),pct=document.getElementById('progressPercent'),txt=document.getElementById('progressText');
+ progress.hidden=false;fill.style.width='0%';pct.textContent='0%';txt.textContent='Preparing local preview...';
+ let n=0;const timer=setInterval(()=>{
+  n=Math.min(100,n+20);fill.style.width=n+'%';pct.textContent=n+'%';
+  txt.textContent=n===100?'Preview ready. Connect a backend to publish online.':'Preparing your selected media...';
+  if(n===100){clearInterval(timer);toast('Preview prepared — not uploaded online')}
+ },160);
+}
+</script>
+
+
+<script>
+const settingDetails={
+ 'account':['ACCOUNT CENTER','Your account','Manage your profile and account details.',[
+  ['Profile information','Edit your name, username, bio and profile picture.','Edit profile'],
+  ['Email and phone','Manage contact details linked to your account.','Manage'],
+  ['Login activity','Review devices and sessions signed into your account.','Review']
+ ]],
+ 'edit-profile':['PROFILE','Edit profile','Update how people see your profile.',[
+  ['Profile photo','Choose a new profile picture.','Change'],
+  ['Display name','Your public display name.','Edit'],
+  ['Bio and links','Add a short introduction and website links.','Edit']
+ ]],
+ 'password':['SECURITY','Password and login','Keep your account access protected.',[
+  ['Change password','Update your account password.','Change'],
+  ['Login activity','Review active sessions and devices.','Review'],
+  ['Two-factor authentication','Add another layer of sign-in protection.','Set up']
+ ]],
+ 'security':['SECURITY CENTER','Security','Review account protection options.',[
+  ['Two-factor authentication','Require an extra verification step.','Set up'],
+  ['Login alerts','Get notified about new sign-ins.','Manage'],
+  ['Login activity','See devices signed into your account.','Review']
+ ]],
+ 'privacy':['PRIVACY','Account privacy','Choose who can see and interact with you.',[
+  ['Private account','Only approved followers can see private posts.','toggle'],
+  ['Activity status','Choose whether people can see when you are active.','toggle'],
+  ['Allow sharing','Control resharing of your posts.','toggle']
+ ]],
+ 'interactions':['INTERACTIONS','Comments, mentions and tags','Control how other people interact with you.',[
+  ['Allow comments','Choose who can comment on your posts.','Everyone'],
+  ['Mentions','Choose who can mention your account.','People you follow'],
+  ['Tags','Review tags before they appear on your profile.','toggle']
+ ]],
+ 'blocked':['SAFETY','Blocked accounts','Manage accounts you have blocked.',[
+  ['Blocked list','Your blocked accounts will appear here when connected.','View list']
+ ]],
+ 'notifications':['PREFERENCES','Notifications','Choose which updates you receive.',[
+  ['Likes and comments','Activity on your posts.','toggle'],
+  ['Messages and calls','New messages and call alerts.','toggle'],
+  ['Followers','New follow requests and followers.','toggle'],
+  ['Live and stories','Updates from creators you follow.','toggle']
+ ]],
+ 'appearance':['DISPLAY','Appearance','Personalize your app experience.',[
+  ['Theme','Choose the interface appearance.','Dark'],
+  ['Accent color','Choose your preferred highlight color.','Violet'],
+  ['Glass effects','Use translucent glass surfaces.','toggle']
+ ]],
+ 'language':['LANGUAGE','App language','Choose the language used in the interface.',[
+  ['Display language','Language for menus and buttons.','English'],
+  ['Translation','Show translations for supported posts.','toggle']
+ ]],
+ 'accessibility':['ACCESSIBILITY','Accessibility','Adjust the experience to your needs.',[
+  ['Reduce motion','Limit interface movement and transitions.','toggle'],
+  ['Larger text','Increase text size across the app.','toggle'],
+  ['High contrast','Improve contrast between interface elements.','toggle']
+ ]],
+ 'media':['MEDIA & DATA','Media quality','Manage playback and upload preferences.',[
+  ['Autoplay videos','Choose whether videos start automatically.','Wi-Fi and mobile'],
+  ['Upload quality','Prefer higher quality media uploads.','toggle'],
+  ['Data saver','Reduce mobile data usage.','toggle']
+ ]],
+ 'saved':['YOUR CONTENT','Saved and archive','Organize content you have saved.',[
+  ['Saved collections','Your saved posts and collections.','Open'],
+  ['Story archive','Past stories, if archive is enabled.','Open'],
+  ['Post archive','Posts hidden from your profile.','Open']
+ ]],
+ 'help':['SUPPORT','Help and support','Find answers and get help with your account.',[
+  ['Help center','Browse help topics.','Open'],
+  ['Report a problem','Send feedback about an issue.','Report'],
+  ['Community guidelines','Learn about platform rules.','Read']
+ ]],
+ 'about':['ABOUT','About VideoGram','App information and policies.',[
+  ['App version','Liquid Glass UI preview · Version 2.1','2.1'],
+  ['Privacy policy','Review how account data is handled.','View'],
+  ['Terms of service','Review the service terms.','View']
+ ]]
+};
+function openSettingDetail(key){
+ const d=settingDetails[key];if(!d)return;
+ document.getElementById('detailEyebrow').textContent=d[0];
+ document.getElementById('detailTitle').textContent=d[1];
+ document.getElementById('detailDescription').textContent=d[2];
+ const host=document.getElementById('detailContent');host.innerHTML='';
+ d[3].forEach((item)=>{
+  const row=document.createElement('div');row.className='detail-option';
+  const copy=document.createElement('div');copy.innerHTML='<b></b><small></small>';
+  copy.querySelector('b').textContent=item[0];copy.querySelector('small').textContent=item[1];
+  row.appendChild(copy);
+  if(item[2]==='toggle'){
+   const t=document.createElement('div');t.className='toggle on';t.onclick=()=>{t.classList.toggle('on');toast(t.classList.contains('on')?'Enabled':'Disabled')};row.appendChild(t);
+  }else{
+   const b=document.createElement('button');b.textContent=item[2];b.onclick=()=>toast(item[0]+' — connect account service to use');row.appendChild(b);
+  }
+  host.appendChild(row);
+ });
+ document.getElementById('settingsDetail').hidden=false;
+ document.getElementById('settingsDetail').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function closeSettingDetail(){document.getElementById('settingsDetail').hidden=true}
+function filterSettings(q){
+ const query=q.trim().toLowerCase();let shown=0;
+ document.querySelectorAll('.settings-group').forEach(g=>{
+  const match=!query||g.dataset.search.includes(query)||g.textContent.toLowerCase().includes(query);
+  g.style.display=match?'':'none';if(match)shown++;
+ });
+ let empty=document.getElementById('settingsEmpty');
+ if(!empty){empty=document.createElement('div');empty.id='settingsEmpty';empty.className='settings-empty';empty.textContent='No matching settings found.';document.querySelector('.settings-page').insertBefore(empty,document.querySelector('.settings-footer'))}
+ empty.style.display=query&&shown===0?'block':'none';
+}
+</script>
+
+
+<script>
+function toggleAppMenu(){
+ const d=document.getElementById('appDrawer'),s=document.getElementById('menuScrim');
+ const open=!d.classList.contains('open');
+ d.classList.toggle('open',open);s.classList.toggle('open',open);
+ document.body.style.overflow=open?'hidden':'';
+}
+function closeAppMenu(){
+ document.getElementById('appDrawer').classList.remove('open');
+ document.getElementById('menuScrim').classList.remove('open');
+ document.body.style.overflow='';
+}
+function openQuickPage(page){
+ const pageEl=document.getElementById(page);
+ if(pageEl){
+  document.querySelectorAll('.navitem').forEach(x=>x.classList.toggle('active',x.dataset.page===page));
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+  pageEl.classList.add('active');window.scrollTo({top:0,behavior:'smooth'});
+ }else if(page==='saved'){toast('Saved collections — connect account backend')}
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAppMenu()});
+</script>
+
+
+<script id="ultra-motion-script">
+(function(){
+ const selectors='button,.navitem,.drawer-link,.settings-item,.settings-quick-grid button';
+ document.addEventListener('pointerdown',function(e){
+  const target=e.target.closest(selectors);if(!target)return;
+  const rect=target.getBoundingClientRect();
+  const ripple=document.createElement('span');ripple.className='motion-ripple';
+  const size=Math.max(rect.width,rect.height)*1.35;
+  ripple.style.width=size+'px';ripple.style.height=size+'px';
+  ripple.style.left=(e.clientX-rect.left-size/2)+'px';
+  ripple.style.top=(e.clientY-rect.top-size/2)+'px';
+  target.appendChild(ripple);
+  setTimeout(()=>ripple.remove(),650);
+ },{passive:true});
+ // Reveal feed tiles progressively when they enter the viewport.
+ const candidates=document.querySelectorAll('.post,.feed-card,.reel-card,.settings-group');
+ if('IntersectionObserver' in window){
+  const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
+   if(entry.isIntersecting){entry.target.classList.add('motion-visible');observer.unobserve(entry.target)}
+  }),{threshold:.08});
+  candidates.forEach(el=>{el.classList.add('motion-reveal');observer.observe(el)});
+ }
+})();
+</script>
+<style>
+button,.navitem,.drawer-link,.settings-item,.settings-quick-grid button{position:relative;overflow:hidden}
+.motion-ripple{position:absolute;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#ffffff66 0%,#ffffff22 35%,transparent 70%);transform:scale(0);animation:rippleBloom .62s ease-out forwards;z-index:4}
+@keyframes rippleBloom{to{transform:scale(1);opacity:0}}
+.motion-reveal{opacity:0;transform:translateY(22px) scale(.985);transition:opacity .65s ease,transform .65s var(--motion-ease)}
+.motion-reveal.motion-visible{opacity:1;transform:translateY(0) scale(1)}
+</style>
+
+
+<script id="iphone-ultra-motion-engine">
+(()=> {
+ const reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(reduce)return;
+ // Pointer-following light on glass surfaces (desktop/tablet only).
+ const glass=document.querySelectorAll('.nav-dock,.settings-profile-card,.settings-quick-grid button,.drawer-user,.settings-detail');
+ if(matchMedia('(pointer:fine)').matches){
+  glass.forEach(el=>{
+   el.addEventListener('pointermove',e=>{
+    const r=el.getBoundingClientRect();
+    el.style.setProperty('--light-x',((e.clientX-r.left)/r.width*100)+'%');
+    el.style.setProperty('--light-y',((e.clientY-r.top)/r.height*100)+'%');
+   },{passive:true});
+  });
+ }
+ // Add a soft moving highlight that tracks pointer position.
+ const lightStyle=document.createElement('style');
+ lightStyle.textContent='.nav-dock,.settings-profile-card,.settings-quick-grid button,.drawer-user,.settings-detail{background-image:radial-gradient(220px circle at var(--light-x,50%) var(--light-y,0%),rgba(255,255,255,.12),transparent 65%),linear-gradient(145deg,rgba(255,255,255,.035),transparent 65%)}';
+ document.head.appendChild(lightStyle);
+ // Tiny haptic feedback where supported; never required for navigation.
+ document.addEventListener('click',e=>{
+  if(e.target.closest('button,.navitem,.drawer-link,.settings-item,.settings-quick-grid button')&&navigator.vibrate){
+   try{navigator.vibrate(8)}catch(_){}
+  }
+ },{passive:true});
+ // Scroll progress glow on the top app header.
+ let ticking=false;
+ window.addEventListener('scroll',()=>{
+  if(ticking)return;ticking=true;
+  requestAnimationFrame(()=>{
+   const max=document.documentElement.scrollHeight-window.innerHeight;
+   const progress=max>0?window.scrollY/max:0;
+   document.documentElement.style.setProperty('--page-scroll-progress',progress);
+   const header=document.querySelector('.app-header');
+   if(header)header.style.boxShadow=progress>0.015?'0 8px 28px rgba(0,0,0,.2)':'none';
+   ticking=false;
+  });
+ },{passive:true});
+ // Gentle magnetic hover for primary action only.
+ const orb=document.querySelector('.create-orb');
+ if(orb&&matchMedia('(pointer:fine)').matches){
+  orb.addEventListener('pointermove',e=>{
+   const r=orb.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/r.width,y=(e.clientY-r.top-r.height/2)/r.height;
+   orb.style.transform=`translate(${x*5}px,${y*5}px) scale(1.06)`;
+  });
+  orb.addEventListener('pointerleave',()=>orb.style.transform='');
+ }
+ // Add cinematic entrance to existing images as they load.
+ document.querySelectorAll('img').forEach(img=>{
+  if(img.complete)img.classList.add('ultra-image-ready');
+  else img.addEventListener('load',()=>img.classList.add('ultra-image-ready'),{once:true});
+ });
+})();
+</script>
+<style>
+img{opacity:1}
+img.ultra-image-ready{animation:imageIrisIn .7s cubic-bezier(.16,1,.3,1) both}
+@keyframes imageIrisIn{from{opacity:.55;clip-path:inset(8% 8% 8% 8% round 18px);transform:scale(1.035);filter:blur(5px)}to{opacity:1;clip-path:inset(0 round 0);transform:scale(1);filter:blur(0)}}
+</style>
+
+
+<script id="social-suite-interactions">
+function showPage(page){
+ const target=document.getElementById(page);if(!target){toast('Page preview is not available');return}
+ document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+ target.classList.add('active');
+ document.querySelectorAll('.navitem').forEach(x=>x.classList.toggle('active',x.dataset.page===page));
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+function openConversation(name,img){
+ document.getElementById('conversationName').textContent=name;
+ document.getElementById('conversationAvatar').src='https://i.pravatar.cc/100?img='+img;
+ document.getElementById('conversationPanel').hidden=false;
+ document.getElementById('chatInput').focus();
+}
+function closeConversation(){document.getElementById('conversationPanel').hidden=true}
+function sendChatMessage(e){
+ e.preventDefault();const input=document.getElementById('chatInput');const value=input.value.trim();if(!value)return;
+ const bubble=document.createElement('div');bubble.className='bubble sent';bubble.textContent=value;
+ document.getElementById('chatMessages').appendChild(bubble);input.value='';
+ document.getElementById('chatMessages').scrollTop=999999;
+}
+function filterChats(q){
+ document.querySelectorAll('.chat-entry').forEach(row=>row.style.display=row.textContent.toLowerCase().includes(q.toLowerCase())?'flex':'none');
+}
+function startCall(type){
+ const screen=document.getElementById('callScreen');screen.hidden=false;
+ document.getElementById('callTitle').textContent=type==='video'?'Video calling Alex…':'Calling Alex…';
+ document.getElementById('callStatus').textContent=type==='video'?'Preparing video call · Demo interface':'Connecting voice call · Demo interface';
+}
+function endCall(){document.getElementById('callScreen').hidden=true;toast('Call preview ended')}
+function toggleCallControl(button){button.classList.toggle('selected');button.style.background=button.classList.contains('selected')?'#8f7cf1':'#ffffff17';toast(button.querySelector('small').textContent+' toggled')}
+function createMeeting(){
+ const code='SOC-'+Math.random().toString(36).slice(2,7).toUpperCase();
+ const el=document.getElementById('meetingCode');el.hidden=false;el.textContent='ROOM CODE  '+code+'  ·  Demo only';
+}
+function joinMeeting(){const v=document.getElementById('meetingInput').value.trim();toast(v?'Meeting code checked — connect meeting service to join':'Enter a meeting code first')}
+function setAppTheme(theme,button){
+ document.body.classList.remove('theme-light','theme-amoled','theme-ocean','theme-violet');
+ if(theme==='light')document.body.classList.add('theme-light');
+ if(theme==='amoled')document.body.classList.add('theme-amoled');
+ if(theme==='ocean')document.body.classList.add('theme-ocean');
+ if(theme==='violet')document.body.classList.add('theme-violet');
+ document.querySelectorAll('.theme-mode').forEach(x=>x.classList.remove('selected'));
+ if(button)button.classList.add('selected');
+ try{localStorage.setItem('social-theme',theme)}catch(e){}
+ toast(theme.toUpperCase()+' mode enabled');
+}
+document.addEventListener('DOMContentLoaded',()=>{
+ try{const t=localStorage.getItem('social-theme');if(t){const b=[...document.querySelectorAll('.theme-mode')].find(x=>x.textContent.toLowerCase().includes(t));setAppTheme(t,b)}}catch(e){}
+});
+</script>
+
+
+<script id="fullscreen-brightness-controls">
+let appWakeLock=null;
+async function toggleAppFullscreen(){
+ const root=document.documentElement;
+ try{
+  if(!document.fullscreenElement){
+   if(root.requestFullscreen) await root.requestFullscreen({navigationUI:"hide"});
+   else if(root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+   else {toast('Fullscreen is not supported in this browser');return;}
+  }else{
+   if(document.exitFullscreen) await document.exitFullscreen();
+   else if(document.webkitExitFullscreen) document.webkitExitFullscreen();
+  }
+ }catch(err){toast('Browser blocked fullscreen. Try the browser menu.');}
+ syncFullscreenState();
+}
+function syncFullscreenState(){
+ const active=!!(document.fullscreenElement||document.webkitFullscreenElement);
+ document.body.classList.toggle('is-fullscreen',active);
+ const controls=document.querySelectorAll('.floating-fullscreen,.screen-control');
+ controls.forEach(b=>{b.title=active?'Exit fullscreen':'Enter fullscreen';b.setAttribute('aria-label',b.title);});
+}
+document.addEventListener('fullscreenchange',syncFullscreenState);
+document.addEventListener('webkitfullscreenchange',syncFullscreenState);
+async function toggleVisualBrightness(){
+ document.body.classList.toggle('screen-bright');
+ const enabled=document.body.classList.contains('screen-bright');
+ toast(enabled?'Bright visual mode enabled':'Standard visual mode');
+ if(enabled && 'wakeLock' in navigator){
+  try{appWakeLock=await navigator.wakeLock.request('screen');}
+  catch(e){/* Wake Lock may be unavailable or denied. */}
+ }else if(appWakeLock){
+  try{await appWakeLock.release()}catch(e){}
+  appWakeLock=null;
+ }
+}
+document.addEventListener('visibilitychange',async()=>{
+ if(document.visibilityState==='visible'&&document.body.classList.contains('screen-bright')&&'wakeLock'in navigator){
+  try{appWakeLock=await navigator.wakeLock.request('screen')}catch(e){}
+ }
+});
+</script>
+
+<script src="wire.js"></script>
+</body>
+</html>
