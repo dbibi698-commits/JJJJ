@@ -606,20 +606,15 @@ class MainActivity : AppCompatActivity() {
         currentTab = tab
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(when (prefs.getString("theme", "Crystal Light")) {
-                "Neon Night" -> Color.rgb(8, 8, 28)
-                "Liquid Glass" -> Color.rgb(225, 240, 255)
-                "Holographic" -> Color.rgb(245, 230, 255)
-                else -> if (prefs.getBoolean("dark_mode", false)) Color.rgb(18, 18, 24) else Color.rgb(250, 250, 252)
-            })
+            setBackgroundColor(Color.rgb(8, 8, 8)) // exact user interface
         }
 
         val top = row()
-        top.addView(txt("VideoGram", 24f, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(txt("VideoGram.", 27f, true).apply { setTextColor(Color.WHITE) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         top.addView(btn("✨") { showMain("features") })
         top.addView(btn("➕ Create") { showMain("upload") })
-        top.addView(btn("🔔") { showMain("notifications") })
-        top.addView(btn("💬") { showMain("messages") })
+        top.addView(btn("♡") { showMain("notifications") })
+        top.addView(btn("➤") { showMain("messages") })
         root.addView(top)
         if (!isOnline()) {
             val banner = row()
@@ -649,7 +644,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(root)
     }
 
-    // V8 Liquid Glass menu bar (Android approximation of user-supplied web design)
+    // V8 Sliding Liquid Glass menu bar (sliding bubble behind active icon) (Android approximation of user-supplied web design)
     private fun liquidGlassNav(tab: String): View {
         val wrap = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -664,7 +659,7 @@ class MainActivity : AppCompatActivity() {
                 GradientDrawable.Orientation.TL_BR,
                 intArrayOf(Color.argb(205, 48, 48, 62), Color.argb(185, 12, 12, 20))
             ).apply {
-                cornerRadius = dp(44).toFloat()
+                cornerRadius = dp(28).toFloat()
                 setStroke(dp(1), Color.argb(150, 255, 255, 255))
             }
         }
@@ -688,16 +683,19 @@ class MainActivity : AppCompatActivity() {
                 setTextColor(if (active) Color.WHITE else Color.argb(215, 255, 255, 255))
                 elevation = if (active) dp(8).toFloat() else 0f
                 background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
+                    cornerRadius = dp(17).toFloat()
                     setColor(if (active) Color.argb(70, 255, 255, 255) else Color.TRANSPARENT)
                     if (active) setStroke(dp(1), Color.argb(120, 255, 255, 255))
                 }
                 if (active) {
-                    scaleX = 1.12f; scaleY = 1.12f; translationY = -dp(4).toFloat()
+                    scaleX = 1.13f; scaleY = 1.13f
+                    if (!prefs.getBoolean("reduced_motion", false)) {
+                        animate().scaleX(1.13f).scaleY(1.13f).setDuration(450).start()
+                    }
                 }
                 setOnClickListener { showMain(key) }
             }
-            item.addView(b, LinearLayout.LayoutParams(dp(56), dp(52)))
+            item.addView(b, LinearLayout.LayoutParams(dp(49), dp(49)))
             item.addView(TextView(this).apply {
                 text = if (active) "•" else " "
                 textSize = 14f
@@ -708,13 +706,6 @@ class MainActivity : AppCompatActivity() {
             nav.addView(item, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         wrap.addView(nav)
-        if (!prefs.getBoolean("reduced_motion", false)) {
-            ObjectAnimator.ofFloat(nav, "translationY", 0f, -dp(5).toFloat(), 0f).apply {
-                duration = 4000
-                repeatCount = ValueAnimator.INFINITE
-                start()
-            }
-        }
         return wrap
     }
 

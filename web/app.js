@@ -38,7 +38,7 @@ function render(){show(current)}
 function show(tab){
  current=tab;
  const navTab={settings:'profile',features:'profile',messages:'profile',notifications:'profile',shop:'profile',login:'home',register:'home'}[tab]||tab;
- document.querySelectorAll('#menu .nav-item').forEach(b=>{const on=b.dataset.tab===navTab;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});$('offline').hidden=navigator.onLine;
+ document.querySelectorAll('#menu .nav-item').forEach(b=>{const on=b.dataset.tab===navTab;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});requestAnimationFrame(moveNavSlider);$('offline').hidden=navigator.onLine;
  if(!store.user&&tab!=='login'&&tab!=='register')tab='login';
  const app=$('app');
  if(tab==='login'||tab==='register'){
@@ -59,7 +59,8 @@ function show(tab){
   if(feedMode==='Trending')feed=[...posts].sort((a,b)=>((b.likes||0)+(b.comments||[]).length*3)-((a.likes||0)+(a.comments||[]).length*3));
   if(feedMode==='Creator')feed=feed.filter(p=>p.username===store.user);
   if(feedMode==='Topics')feed=feed.filter(p=>[...interests].some(t=>(p.caption||'').toLowerCase().includes('#'+t)));
-  app.innerHTML=`<div class="row"><button onclick="show('upload')">⭕ Your story</button><button onclick="show('features')">✨ All Features</button></div>
+  const storyUsers=[...new Set(posts.map(p=>p.username).filter(u=>u&&u!==store.user))];
+  app.innerHTML=`<section class="stories"><button class="story" onclick="show('upload')"><span class="story-ring"><span>+</span></span><span class="story-name">Your story</span></button>${storyUsers.map(u=>`<button class="story" onclick="openChat('${esc(u)}')"><span class="story-ring"><span>${esc(u[0].toUpperCase())}</span></span><span class="story-name">${esc(u)}</span></button>`).join('')}</section><div class="row"><button onclick="show('features')">✨ All Features</button></div>
   <div class="row">${['For You','Following','Latest','Favorites','Friends','Nearby','Trending','Topics','Creator','Chronological'].map(m=>`<button onclick="feedMode='${m}';render()">${feedMode===m?'✓ ':''}${m}</button>`).join('')}</div>
   ${feedMode==='Nearby'?'<p>📍 Nearby optional — location permission dilei cholbe.</p>':''}
   <h3>🧭 SmartRank — Your Algorithm</h3><div class="row">${topics.map(t=>`<button class="chip ${interests.has(t)?'on':''}" onclick="toggleTopic('${t}')">${interests.has(t)?'✓':''} #${t}</button>`).join('')}</div>
@@ -203,3 +204,6 @@ function addCart(i){const products=JSON.parse(localStorage.getItem('vg_products'
 
 function algoReset(){localStorage.removeItem('vg_interests');interests=new Set();alert('Recommendations reset hoyeche');render()}
 function dataExport(){const data=JSON.stringify({user:store.user,posts:posts.filter(p=>p.username===store.user).length,domain:'murshidsk.me'});navigator.clipboard&&navigator.clipboard.writeText(data);alert('Data JSON copy hoyeche: '+data)}
+
+function moveNavSlider(){const nav=$('menu'),slider=$('navSlider'),active=document.querySelector('#menu .nav-item.active');if(!nav||!slider||!active)return;const nr=nav.getBoundingClientRect(),r=active.getBoundingClientRect();slider.style.left=(r.left-nr.left+(r.width-slider.offsetWidth)/2)+'px'}
+window.addEventListener('resize',moveNavSlider);window.addEventListener('load',moveNavSlider);
