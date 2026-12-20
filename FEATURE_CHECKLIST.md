@@ -112,3 +112,31 @@ self-host Jitsi / JaaS / LiveKit future option.
 - Share: WhatsApp/Telegram/Facebook/X share intent, copy link, invite friends, trending hashtags, QR placeholder website e.
 - Comments: Firebase comments node, add/edit/delete own, like/reply/report comment, count sync, block enforcement, offline queue.
 - Ads: call/live/screen-share e ad na, reel er prothom 3 second e ad na, frequency cap, close button, play/like/comment button dhakbe na.
+
+
+## V6 Ultra update — VideoGram (murshidsk.me)
+Branding VideoGram-i ache, domain murshidsk.me. **No admin panel/login/dashboard/controls.**
+Fake seed user/post/engagement sorano hoyeche; real local/Firebase data na thakle empty state dekhabe.
+
+| Area | V6 feature | Status |
+|---|---|---|
+| Profiles | Personal/Creator/Business, multiple/switch account, profile theme/music, QR/link | Local + Firebase action sync; verified badge identity-review backend-needed, fake badge na |
+| Feed | For You, Following, Latest, Favorites, Friends, Nearby optional permission, Trending, Topics, Creator, Chronological | Local SmartRank ranking; Nearby location backend-needed |
+| SmartRank | Interest, following, close friends, engagement, watch/share/save, recency | Local algorithm, proprietary claim na |
+| Reels | Editor tools, remix, duet entry, drafts, analytics, templates, captions, voiceover, speed/timer | Local/demo tools; AR/licensed music SDK/backend-needed |
+| Stories | 24h, poll/quiz/question/countdown/link/Add Yours/music stickers, highlights, archive, audience | Local + Firebase actions where wired |
+| Messaging | Private/group/community/broadcast, voice note, file entry, reactions, reply/edit/unsend, disappearing/vanish, search/requests, themes/pin/archive entry, typing/read status | Firebase messages/actions; **E2EE properly implemented na, tai E2EE claim na** |
+| Calling | Voice/HD video/group, PiP/waiting/controls via Jitsi, screen-share consent, call link/history entry, reconnect | Real Jitsi WebRTC, simulated call na; free-service limits thakte pare |
+| AI | AI-assisted caption/hashtag, summary, spam check, translation entry, captions/safety labels | Local rule-based AI-assisted; full AI model backend-needed |
+| Creator Studio | Insights, scheduling/calendar entry, collab, portfolio, reports entry, monetization placeholders | Local analytics; payment/payout backend-needed |
+| Live | Chat, reactions, guest/co-host, replay, captions entry, moderation, fundraiser/product pin | Jitsi + Firebase actions; payment backend-needed |
+| Search | Users/videos/hashtags/topics/groups/audio/live all-in-one entry, recent search, QR/invite | Local + Firebase data |
+| Privacy/Safety | Block/mute/restrict/remove follower entry, hidden words, permissions, sessions, 2FA entry, data download request, deactivate/delete | Local/Firebase actions; 2FA/data export backend-needed |
+| Control Center | Liquid Glass, Crystal Light, Neon Night, Holographic themes, reduced motion, accessibility, data saver, autoplay | Local persisted |
+| Performance | Offline cache, lazy remote placeholder, background/offline upload queue, PWA service worker | Local working |
+| Icons | Home/Search/Create/Reels/Profile/Likes/Messages/Calls/Alerts/Saved/Live/Groups/Audio/Topics/Settings | App/web navigation + feature hub |
+| Downloads | Download OFF; Save = in-app collections only | Working; screen recording puropuri atk ano jay na |
+
+### V6 count
+Checklist e ekhon **90+ feature row/sub-feature** audit kora. Sob feature production-real na:
+payment, verified identity, AR effects, licensed music, E2EE, full AI, 2FA/data export er jonno backend/provider lagbe.

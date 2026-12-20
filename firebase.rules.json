@@ -57,6 +57,86 @@
     "reports": {
       ".read": false,
       ".write": "auth != null"
+    },
+    "collections": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "collabs": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "productTags": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "restricts": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "closeFriends": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "highlights": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "broadcasts": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "groupChats": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "notes": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "liveComments": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "liveRequests": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "liveModeration": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "profiles": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "aiTools": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "privacy": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "settings": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "accessibility": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "dataRequests": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "followRequests": {
+      ".read": "auth != null",
+      ".write": "auth != null"
+    },
+    "commentLikes": {
+      ".read": "auth != null",
+      ".write": "auth != null"
     }
   }
 }

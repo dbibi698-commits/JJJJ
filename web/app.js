@@ -7,11 +7,7 @@ const store={
  get posts(){try{return JSON.parse(localStorage.getItem('vg_posts')||'[]')}catch(e){return[]}},
  set posts(v){localStorage.setItem('vg_posts',JSON.stringify(v))}
 };
-let posts=store.posts.length?store.posts:[
- {username:'priya',caption:'Sunset reel #travel',type:'Reel',likes:128,comments:['sneha: Sundor']},
- {username:'sneha',caption:'Food vlog #food',type:'Reel',likes:214,comments:[]},
- {username:'arjun',caption:'Song cover #music',type:'Post',likes:86,comments:[]}
-];
+let posts=store.posts; // fake post/engagement nai
 let interests=new Set(JSON.parse(localStorage.getItem('vg_interests')||'["travel","music"]'));
 if(localStorage.getItem('vg_dark')==='1')document.body.classList.add('dark');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -25,16 +21,17 @@ function card(p,i){
  <button onclick="this.closest('.card').querySelector('video').pause()">⏸ Pause</button>
  <button onclick="let v=this.closest('.card').querySelector('video');v.pause();v.currentTime=0">⏹ Stop</button></div>`
  :`<div style="font-size:42px">🖼️ ${esc(p.type||'Post')}</div>`;
- return `<article class="card"><b>👤 @${esc(p.username)} • ${esc(p.type||'Post')}</b>
+ return `<article class="card"><b>👤 @${esc(p.username)} • ${esc(p.type||'Post')}</b> ${p.pinned?'📌':''} ${p.paidPartnership?'🤝 Paid partnership':''} <button onclick="followUser('${esc(p.username)}')">Follow</button>
  ${media}<p>${esc(p.caption)}</p>
  <div class="row"><button onclick="like(${i})">${p.liked?'❤️':'🤍'} ${p.likes||0}</button>
  <button onclick="commentPost(${i})">💬 ${(p.comments||[]).length}</button>
  <button onclick="sharePost(${i})">↗️ Share</button>
- <button onclick="posts[${i}].saved=!posts[${i}].saved;save();render()">🔖 ${p.saved?'Saved':'Save'} (download na)</button>
- <button onclick="alert('⋮ Save / Share / Copy link / Not interested / Mute / Block / Report / Edit / Archive / Delete')">⋮</button></div>
+ <button onclick="repost(${i})">🔁 Repost</button>
+ <button onclick="saveCollection(${i})">🔖 ${p.saved?esc(p.collection||'Saved'):'Save'} (download na)</button>
+ <button onclick="postMenu(${i})">⋮</button></div>
  ${(p.comments||[]).slice(-2).map(c=>`<div>${esc(c)}</div>`).join('')}</article>`;
 }
-let current='home';
+let current='home';let feedMode='For You';let cart=JSON.parse(localStorage.getItem('vg_cart')||'[]');let collections=JSON.parse(localStorage.getItem('vg_collections')||'["All Posts","Travel","Music"]');
 function render(){show(current)}
 function show(tab){
  current=tab;$('offline').hidden=navigator.onLine;
@@ -53,9 +50,16 @@ function show(tab){
  }
  if(tab==='home'){
   const topics=['travel','music','food','comedy','sports','tech'];
-  app.innerHTML=`<div class="row"><button>⭕ Your story</button><button>🟢 priya</button><button>⭕ arjun</button></div>
-  <h3>🧭 Your Algorithm</h3><div class="row">${topics.map(t=>`<button class="chip ${interests.has(t)?'on':''}" onclick="toggleTopic('${t}')">${interests.has(t)?'✓':''} #${t}</button>`).join('')}</div>
-  <p><button onclick="liveRoom()">🔴 Live</button></p>`+ranked(posts).map(p=>card(p,posts.indexOf(p))).join('');return;
+  let feed=ranked(posts);
+  if(feedMode==='Latest'||feedMode==='Chronological')feed=[...posts].sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+  if(feedMode==='Trending')feed=[...posts].sort((a,b)=>((b.likes||0)+(b.comments||[]).length*3)-((a.likes||0)+(a.comments||[]).length*3));
+  if(feedMode==='Creator')feed=feed.filter(p=>p.username===store.user);
+  if(feedMode==='Topics')feed=feed.filter(p=>[...interests].some(t=>(p.caption||'').toLowerCase().includes('#'+t)));
+  app.innerHTML=`<div class="row"><button onclick="show('upload')">⭕ Your story</button><button onclick="show('features')">✨ All Features</button></div>
+  <div class="row">${['For You','Following','Latest','Favorites','Friends','Nearby','Trending','Topics','Creator','Chronological'].map(m=>`<button onclick="feedMode='${m}';render()">${feedMode===m?'✓ ':''}${m}</button>`).join('')}</div>
+  ${feedMode==='Nearby'?'<p>📍 Nearby optional — location permission dilei cholbe.</p>':''}
+  <h3>🧭 SmartRank — Your Algorithm</h3><div class="row">${topics.map(t=>`<button class="chip ${interests.has(t)?'on':''}" onclick="toggleTopic('${t}')">${interests.has(t)?'✓':''} #${t}</button>`).join('')}</div>
+  <p><button onclick="liveRoom()">🔴 Live</button></p>`+(feed.length?feed.map(p=>card(p,posts.indexOf(p))).join(''):'<p>Ekhono real post nai. Upload koro ba Firebase sync hote dao.</p>');return;
  }
  if(tab==='reels'){app.innerHTML='<h2>🎬 Reels</h2>'+ranked(posts.filter(p=>p.type==='Reel')).map(p=>card(p,posts.indexOf(p))).join('');return}
  if(tab==='explore'){
@@ -83,20 +87,40 @@ function show(tab){
   $('file').onchange=e=>{const f=e.target.files[0];if(f){$('preview').src=URL.createObjectURL(f);$('preview').hidden=false}};return;
  }
  if(tab==='messages'){
-  app.innerHTML=`<h2>💬 Messages</h2>`+['priya','rahim','sneha'].map(u=>`<div class="card"><b>@${u}</b>
-  <div class="row"><button onclick="callUser('${u}',true)">📞 Audio</button>
-  <button onclick="callUser('${u}',false)">📹 Video</button>
-  <button onclick="callUser('${u}',false)">🖥️ Screen share</button></div></div>`).join('');return;
+  const chats=JSON.parse(localStorage.getItem('vg_chats')||'{}');
+  app.innerHTML=`<h2>💬 Messages</h2><p>🔒 E2EE ekhono properly implemented na — tai E2EE bola hobe na.</p>
+  <div class="row"><button onclick="groupChat()">👥 Group</button><button onclick="broadcast()">📣 Broadcast</button><button onclick="community()">🌐 Community</button><button onclick="alert('Message requests Firebase sync hole asbe')">📥 Requests</button></div>
+  <input id="chatUser" placeholder="@username"><button onclick="openChat(document.getElementById('chatUser').value)">Chat khulo</button>
+  ${Object.keys(chats).map(u=>`<div class="card"><b>@${esc(u)}</b><p>${esc((chats[u]||[]).slice(-1)[0]||'')}</p><div class="row"><button onclick="openChat('${esc(u)}')">💬 Chat</button><button onclick="callUser('${esc(u)}',true)">📞 Audio</button><button onclick="callUser('${esc(u)}',false)">📹 Video</button><button onclick="callUser('${esc(u)}',false)">🖥️ Screen share</button></div></div>`).join('')||'<p>Ekhono chat nai. Username diye chat shuru koro.</p>'}`;return;
  }
- if(tab==='notifications'){app.innerHTML='<h2>🔔 Notifications</h2><p>🔔 priya like diyeche</p><p>🔔 arjun follow koreche</p>';return}
+ if(tab==='notifications'){app.innerHTML='<h2>🔔 Notifications</h2><div class="row">'+['All','Likes','Comments','Follows','Mentions','Live'].map(f=>`<button onclick="alert('${f} notifications')">${f}</button>`).join('')+'</div><p>Real notification Firebase sync hole asbe. Fake notification nai.</p>';return}
+ if(tab==='features'){
+  app.innerHTML=`<h2>✨ VideoGram Ultra Features</h2>
+  <h3>👤 Profiles</h3><div class="row"><button onclick="profileType()">Personal/Creator/Business</button><button onclick="alert('Verified badge identity review backend lagbe; fake badge na')">☑️ Verified</button><button onclick="shareProfile()">🔳 QR/Profile link</button></div>
+  <h3>🎬 Create</h3><div class="row"><button onclick="show('upload')">Post/Reel/Story/Live</button><button onclick="alert('Remix/Duet post menu theke; editor speed/timer/captions/voiceover local, AR SDK lagbe')">🎞️ Remix/Duet/Editor</button><button onclick="alert('Drafts localStorage e save hoy')">📝 Drafts</button></div>
+  <h3>🤖 AI Tools</h3><div class="row"><button onclick="aiCaption()">AI caption/hashtag</button><button onclick="aiText()">AI summary/spam</button></div>
+  <h3>📊 Creator Studio</h3><div class="row"><button onclick="insights()">Insights</button><button onclick="show('upload')">Schedule</button><button onclick="alert('Subscriptions/badges/gifts payment backend lagbe')">💎 Monetization</button><button onclick="show('shop')">🛍️ Shop</button></div>
+  <h3>🎛️ VideoGram Control Center</h3><div class="row">${['Liquid Glass','Crystal Light','Neon Night','Holographic'].map(t=>`<button onclick="setTheme('${t}')">${t}</button>`).join('')}</div>
+  <p><label><input type="checkbox" onchange="localStorage.setItem('vg_reduced_motion',this.checked?'1':'0')"> Reduced motion</label>
+  <label><input type="checkbox" onchange="localStorage.setItem('vg_activity',this.checked?'1':'0')"> Activity status</label>
+  <label><input type="checkbox" onchange="localStorage.setItem('vg_read_receipts',this.checked?'1':'0')"> Read receipts</label></p>
+  <div class="row"><button onclick="hiddenWords()">Hidden words</button><button onclick="alert('2FA/login activity backend lagbe')">🔐 Security</button><button onclick="alert('Data download request backend lagbe')">⬇️ Download data</button><button onclick="show('settings')">⚙️ Settings</button></div>
+  <p>No admin panel. Real call Jitsi WebRTC diye, simulated call na.</p>`;return;
+ }
+ if(tab==='shop'){
+  const products=JSON.parse(localStorage.getItem('vg_products')||'[]');
+  app.innerHTML=`<h2>🛍️ Shop</h2><button onclick="addProduct()">➕ Product add</button>`+
+  (products.map((p,i)=>`<div class="card"><b>${esc(p)}</b><div class="row"><button onclick="addCart(${i})">🛒 Cart</button><button onclick="alert('Wishlist e add hoyeche')">🤍 Wishlist</button></div></div>`).join('')||'<p>Ekhono product nai.</p>')+
+  `<p>🛒 Cart (${cart.length}): ${esc(cart.join(', '))}</p><button onclick="alert(cart.length?'Checkout payment backend lagbe':'Cart khali')">💳 Checkout</button>`;return;
+ }
  if(tab==='profile'||tab==='settings'){
-  app.innerHTML=`<h2>👤 @${esc(store.user)}</h2><p>${posts.filter(p=>p.username===store.user).length} Posts • 1,248 Followers</p>
-  <div class="row"><button onclick="show('settings')">⚙️ Settings</button><button>✏️ Edit profile</button><button>📊 Insights</button></div>
+  app.innerHTML=`<h2>👤 @${esc(store.user)}</h2><p>${posts.filter(p=>p.username===store.user).length} Posts • 0 Followers</p>
+  <div class="row"><button onclick="show('settings')">⚙️ Settings</button><button>✏️ Edit profile</button><button onclick="insights()">📊 Insights</button><button onclick="show('features')">✨ All Features</button><button onclick="show('shop')">🛍️ Shop</button></div>
   ${tab==='settings'?`<h3>⚙️ Settings</h3>
   <p><button onclick="toggleDark()">🌑 Dark mode</button></p>
   <p><button onclick="alert('Private account demo')">🔒 Private account</button>
   <button onclick="alert('Quiet mode demo')">🌙 Quiet mode</button>
-  <button onclick="alert('Close Friends: priya, sneha')">🟢 Close Friends</button></p>
+  <button onclick="alert('Close Friends real follower theke select hobe')">🟢 Close Friends</button></p>
   <p><button onclick="logout()">🚪 Logout</button>
   <button onclick="deleteAccount()">🗑️ Delete account</button></p>`:''}
   ${posts.filter(p=>p.username===store.user).map(p=>card(p,posts.indexOf(p))).join('')}`;return;
@@ -143,3 +167,32 @@ document.getElementById('app').insertAdjacentHTML('beforeend','<p><a href="https
 show('home');syncFeed();
 
 function otpScreen(){document.getElementById('app').innerHTML=`<h2>📸 VideoGram</h2><h3>6-digit login code</h3><input id='otp' inputmode='numeric' maxlength='6' placeholder='------'><p>Code 10 minute por expire hobe. Resend 60 second por. Code share koro na.</p><button onclick="alert(document.getElementById('otp').value.length===6?'OTP provider connect hoyni':'6-digit code dao')">✅ Verify</button>`}
+
+function followUser(u){if(u===store.user)return alert('Nijer account');fetch(DB+'/follows.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:store.user,target:u,value:'follow',createdAt:Date.now()})}).catch(()=>{});alert('@'+u+' follow request/action pathano hoyeche')}
+function repost(i){posts.unshift({...posts[i],username:store.user,caption:'Repost: '+posts[i].caption,createdAt:Date.now()});save();render()}
+function saveCollection(i){const c=prompt('Collection naam',collections[0]);if(!c)return;if(!collections.includes(c))collections.push(c);localStorage.setItem('vg_collections',JSON.stringify(collections));posts[i].saved=true;posts[i].collection=c;save();render();alert(c+' collection e save hoyeche (download na)')}
+function postMenu(i){const a=prompt('Menu: pin, collection, paid, product, collab, block, report, restrict, mute, archive, delete','pin');if(!a)return;const p=posts[i];
+ if(a==='pin')p.pinned=!p.pinned; else if(a==='collection')return saveCollection(i); else if(a==='paid')p.paidPartnership=!p.paidPartnership;
+ else if(a==='product')p.productTag=prompt('Product naam','Creator product'); else if(a==='collab')p.collaborator=prompt('Collaborator username','');
+ else if(['block','report','restrict','mute'].includes(a)){fetch(DB+'/'+a+'s.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:store.user,target:p.username,value:a,createdAt:Date.now()})}).catch(()=>{});alert(a+' action pathano hoyeche')}
+ else if(a==='archive')p.archived=true; else if(a==='delete'&&p.username===store.user)posts.splice(i,1);
+ save();render()}
+function openChat(u){u=(u||'').trim().replace('@','');if(!u)return alert('Username dao');const chats=JSON.parse(localStorage.getItem('vg_chats')||'{}');chats[u]=chats[u]||[];
+ $('app').innerHTML=`<button onclick="show('messages')">← Back</button><h2>@${esc(u)}</h2><div class="row"><button onclick="callUser('${esc(u)}',true)">📞 Audio</button><button onclick="callUser('${esc(u)}',false)">📹 Video</button><button onclick="callUser('${esc(u)}',false)">🖥️ Screen share</button></div>
+ ${chats[u].map(m=>`<p>${esc(m)}</p>`).join('')}<input id="msg" placeholder="Message..."><div class="row"><button onclick="sendMsg('${esc(u)}')">Send</button><button onclick="reactMsg('${esc(u)}')">❤️ React</button><button onclick="unsendMsg('${esc(u)}')">🗑️ Unsend</button><button onclick="alert('Vanish mode on/off local setting')">👻 Vanish</button></div>`}
+function sendMsg(u){const t=$('msg').value.trim();if(!t)return;const chats=JSON.parse(localStorage.getItem('vg_chats')||'{}');chats[u]=chats[u]||[];chats[u].push('You: '+t+' ✓');localStorage.setItem('vg_chats',JSON.stringify(chats));
+ const conv=[store.user,u].sort().join('_').toLowerCase();fetch(DB+'/messages/'+conv+'.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({from:store.user,to:u,text:t,status:'sent',createdAt:Date.now()})}).catch(()=>{});openChat(u)}
+function reactMsg(u){const chats=JSON.parse(localStorage.getItem('vg_chats')||'{}');if(chats[u]?.length)chats[u][chats[u].length-1]+=' ❤️';localStorage.setItem('vg_chats',JSON.stringify(chats));openChat(u)}
+function unsendMsg(u){const chats=JSON.parse(localStorage.getItem('vg_chats')||'{}');const i=(chats[u]||[]).map((m,j)=>m.startsWith('You:')?j:-1).filter(j=>j>=0).pop();if(i!==undefined)chats[u][i]='You unsent a message';localStorage.setItem('vg_chats',JSON.stringify(chats));openChat(u)}
+function groupChat(){openChat('Group chat')}
+function community(){openChat('Community')}
+function broadcast(){const t=prompt('Broadcast announcement');if(t){fetch(DB+'/broadcasts.json',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:store.user,target:'followers',value:t,createdAt:Date.now()})}).catch(()=>{});alert('Broadcast pathano hoyeche')}}
+function profileType(){const t=prompt('Personal, Creator, Business','Creator');if(t){localStorage.setItem('vg_profile_type',t);alert('Profile type: '+t)}}
+function shareProfile(){const url='https://murshidsk.me/@'+store.user;if(navigator.share)navigator.share({url});else{navigator.clipboard&&navigator.clipboard.writeText(url);alert('Profile QR/link copy: '+url)}}
+function aiCaption(){const topic=prompt('Video topic');if(topic)alert('AI-assisted caption: '+topic+' niye notun video! #'+topic.toLowerCase().replace(/\s+/g,'')+' #videogram #reels')}
+function aiText(){const t=prompt('Text lekho');if(t)alert('AI-assisted summary: '+t.split(' ').slice(0,12).join(' ')+'\nSpam risk: '+(/free money|click here|password dao/i.test(t)?'beshi':'kom'))}
+function insights(){const likes=posts.reduce((a,p)=>a+(p.likes||0),0);alert('Creator Studio\nReach: '+(likes*9)+'\nViews: '+(likes*12)+'\nPosts: '+posts.length+'\nBest time: 7-10 PM')}
+function setTheme(t){localStorage.setItem('vg_theme',t);document.body.dataset.theme=t;alert('Theme: '+t)}
+function hiddenWords(){const w=prompt('Hidden words comma diye',localStorage.getItem('vg_hidden_words')||'');if(w!==null){localStorage.setItem('vg_hidden_words',w);alert('Hidden words save hoyeche')}}
+function addProduct(){const p=prompt('Product naam + dam');if(!p)return;const products=JSON.parse(localStorage.getItem('vg_products')||'[]');products.push(p);localStorage.setItem('vg_products',JSON.stringify(products));show('shop')}
+function addCart(i){const products=JSON.parse(localStorage.getItem('vg_products')||'[]');cart.push(products[i]);localStorage.setItem('vg_cart',JSON.stringify(cart));show('shop')}

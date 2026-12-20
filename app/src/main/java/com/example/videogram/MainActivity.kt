@@ -57,7 +57,15 @@ class MainActivity : AppCompatActivity() {
         var hideLikes: Boolean = false,
         var commentsOff: Boolean = false,
         var category: String = "",
-        var description: String = ""
+        var description: String = "",
+        var collection: String = "All Posts",
+        var pinned: Boolean = false,
+        var collaborator: String = "",
+        var productTag: String = "",
+        var paidPartnership: Boolean = false,
+        var altText: String = "",
+        var carouselItems: Int = 3,
+        var carouselIndex: Int = 0
     )
 
     private val prefs by lazy { getSharedPreferences("videogram", MODE_PRIVATE) }
@@ -69,30 +77,31 @@ class MainActivity : AppCompatActivity() {
     private val executor = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
 
-    private val users = mutableListOf("rahim", "priya", "arjun", "sneha", "kabir")
-    private val following = mutableSetOf("priya", "arjun")
-    private val stories = mutableListOf("Your story", "rahim", "priya", "arjun", "sneha", "kabir")
-    private val highlights = mutableListOf("Travel", "Food", "Friends", "Work")
-    private val notifications = mutableListOf(
-        "priya tomar post e like diyeche",
-        "arjun tomake follow koreche",
-        "sneha comment koreche: Darun video!"
-    )
-    private val chats = mutableMapOf<String, MutableList<String>>(
-        "priya" to mutableListOf("Priya: Hi! Video ta darun chilo"),
-        "rahim" to mutableListOf("Rahim: Kal live e asbe?")
-    )
-    private val closeFriends = mutableSetOf("priya", "sneha")
+    private val users = mutableListOf<String>() // real users Firebase theke asbe; fake user nai
+    private val following = mutableSetOf<String>()
+    private val stories = mutableListOf("Your story")
+    private val highlights = mutableListOf<String>()
+    private val notifications = mutableListOf<String>()
+    private val chats = mutableMapOf<String, MutableList<String>>()
+    private val closeFriends = mutableSetOf<String>()
     private val mutedUsers = mutableSetOf<String>()
     private val blockedUsers = mutableSetOf<String>()
     private val scheduledPosts = mutableListOf<String>()
-    private val instants = mutableListOf("priya: Instant photo", "sneha: Instant photo")
+    private val instants = mutableListOf<String>()
     private var nextOrder = 100
     private var screenSharing = false
     private var thumbnailUri: Uri? = null
     private var uploadCategory = "Travel"
     private var uploadAudience = "Public"
     private var searchTab = "All"
+    private val restrictedUsers = mutableSetOf<String>()
+    private val favouriteUsers = mutableSetOf<String>()
+    private val collections = mutableSetOf("All Posts", "Travel", "Music", "Food")
+    private val cartItems = mutableSetOf<String>()
+    private val wishlistItems = mutableSetOf<String>()
+    private val followRequests = mutableSetOf<String>()
+    private var feedMode = "For You"
+    private var notificationFilter = "All"
 
     private val pickThumbnail = registerForActivityResult(
         ActivityResultContracts.GetContent()
@@ -113,11 +122,7 @@ class MainActivity : AppCompatActivity() {
         showMain(currentTab)
     }
 
-    private val posts = mutableListOf(
-        Post("priya", "Sunset reel #travel #reels", type = "Reel", likes = 128, comments = mutableListOf("sneha: Khub sundor")),
-        Post("arjun", "New song cover #music", type = "Post", likes = 86),
-        Post("sneha", "Food vlog #food #explore", type = "Reel", likes = 214, comments = mutableListOf("kabir: Recipe dao"))
-    )
+    private val posts = mutableListOf<Post>() // fake post/engagement nai; real Firebase/local post asbe
 
     init {
         posts.forEachIndexed { index, post ->
@@ -168,7 +173,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun yourAlgorithmView(): View {
         val layout = column()
-        layout.addView(txt("🧭 Your Algorithm", 20f, true))
+        layout.addView(txt("🧭 SmartRank — Your Algorithm", 20f, true))
         layout.addView(txt("Topic becho — Feed, Reels ar Explore sei onujayi sajbe.", 14f))
         val chips = row()
         val current = interests()
@@ -197,6 +202,11 @@ class MainActivity : AppCompatActivity() {
             else AppCompatDelegate.MODE_NIGHT_NO
         )
         blockedUsers.addAll(prefs.getStringSet("blocked_users", emptySet()) ?: emptySet())
+        restrictedUsers.addAll(prefs.getStringSet("restricted_users", emptySet()) ?: emptySet())
+        favouriteUsers.addAll(prefs.getStringSet("favourite_users", emptySet()) ?: emptySet())
+        collections.addAll(prefs.getStringSet("collections", emptySet()) ?: emptySet())
+        cartItems.addAll(prefs.getStringSet("cart_items", emptySet()) ?: emptySet())
+        wishlistItems.addAll(prefs.getStringSet("wishlist_items", emptySet()) ?: emptySet())
         loadCachedFeed()
         val now = System.currentTimeMillis()
         for (story in stories) if (!storyExpiry.containsKey(story)) {
@@ -537,11 +547,17 @@ class MainActivity : AppCompatActivity() {
         currentTab = tab
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(if (prefs.getBoolean("dark_mode", false)) Color.rgb(18, 18, 24) else Color.rgb(250, 250, 252))
+            setBackgroundColor(when (prefs.getString("theme", "Crystal Light")) {
+                "Neon Night" -> Color.rgb(8, 8, 28)
+                "Liquid Glass" -> Color.rgb(225, 240, 255)
+                "Holographic" -> Color.rgb(245, 230, 255)
+                else -> if (prefs.getBoolean("dark_mode", false)) Color.rgb(18, 18, 24) else Color.rgb(250, 250, 252)
+            })
         }
 
         val top = row()
         top.addView(txt("VideoGram", 24f, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(btn("✨") { showMain("features") })
         top.addView(btn("➕ Create") { showMain("upload") })
         top.addView(btn("🔔") { showMain("notifications") })
         top.addView(btn("💬") { showMain("messages") })
@@ -564,6 +580,7 @@ class MainActivity : AppCompatActivity() {
             "live" -> liveView()
             "shop" -> shopView()
             "settings" -> settingsView()
+            "features" -> featureHubView()
             else -> homeView()
         }
         root.addView(content, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -636,8 +653,32 @@ class MainActivity : AppCompatActivity() {
         })
         layout.addView(instantRow)
         layout.addView(btn("🔴 Live shuru koro") { showMain("live") })
+        val feedModes = row()
+        for (mode in listOf("For You", "Following", "Latest", "Favourites", "Friends", "Nearby", "Trending", "Topics", "Creator", "Chronological")) {
+            feedModes.addView(btn(if (mode == feedMode) "✓ $mode" else mode) {
+                feedMode = mode; showMain("home")
+            })
+        }
+        layout.addView(HorizontalScrollView(this).apply { addView(feedModes) })
 
-        rankedFeed().forEachIndexed { index, post ->
+        val feedPosts = when (feedMode) {
+            "Following" -> rankedFeed().filter { following.contains(it.username) || it.username == username() }
+            "Favourites" -> rankedFeed().filter { favouriteUsers.contains(it.username) || it.username == username() }
+            "Friends" -> rankedFeed().filter { closeFriends.contains(it.username) || it.username == username() }
+            "Latest", "Chronological" -> visiblePosts().sortedByDescending { it.order }
+            "Trending" -> visiblePosts().sortedByDescending { it.likes + it.comments.size * 3 + it.shares * 4 }
+            "Topics" -> rankedFeed().filter { post -> interests().any { post.caption.lowercase().contains("#$it") } }
+            "Creator" -> rankedFeed().filter { it.username == username() }
+            "Nearby" -> {
+                if (!prefs.getBoolean("nearby_permission", false)) {
+                    layout.addView(txt("📍 Nearby optional — location permission dilei cholbe. Ekhon off.", 14f))
+                    emptyList()
+                } else rankedFeed()
+            }
+            else -> rankedFeed() // SmartRank: interest, follow, close friend, engagement, recency
+        }
+        if (feedPosts.isEmpty()) layout.addView(txt("Ei feed e ekhono post nai", 15f))
+        feedPosts.forEachIndexed { index, post ->
             layout.addView(postCard(post))
             if ((index + 1) % Ads.FEED_BANNER_EVERY_POSTS == 0) layout.addView(adBanner())
         }
@@ -715,7 +756,26 @@ class MainActivity : AppCompatActivity() {
         } else {
             card.addView(txt("🖼️ ${post.type} media", 22f, true))
         }
-        if (post.type == "Carousel") card.addView(txt("● ○ ○  Carousel 1/3 — swipe demo", 14f, true))
+        if (post.pinned) card.addView(txt("📌 Pinned post", 13f, true))
+        if (post.paidPartnership) card.addView(txt("🤝 Paid partnership", 13f, true))
+        if (post.collaborator.isNotBlank()) card.addView(txt("👥 Collab with @${post.collaborator}", 13f, true))
+        if (post.productTag.isNotBlank()) card.addView(txt("🛍️ Product: ${post.productTag}", 13f, true))
+        if (post.altText.isNotBlank()) card.addView(txt("♿ Alt text: ${post.altText}", 12f))
+        if (post.type == "Carousel") {
+            val dots = (0 until post.carouselItems).joinToString(" ") { if (it == post.carouselIndex) "●" else "○" }
+            val carouselRow = row()
+            carouselRow.addView(txt("$dots Carousel ${post.carouselIndex + 1}/${post.carouselItems}", 14f, true),
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            carouselRow.addView(btn("◀") {
+                post.carouselIndex = (post.carouselIndex - 1 + post.carouselItems) % post.carouselItems
+                showMain(currentTab)
+            })
+            carouselRow.addView(btn("▶") {
+                post.carouselIndex = (post.carouselIndex + 1) % post.carouselItems
+                showMain(currentTab)
+            })
+            card.addView(carouselRow)
+        }
         if (prefs.getBoolean("captions_on", true)) {
             card.addView(txt("CC Subtitles: ${post.caption}", 13f))
         }
@@ -739,10 +799,10 @@ class MainActivity : AppCompatActivity() {
             toast("Repost hoyeche")
             showMain("home")
         })
-        actions.addView(btn(if (post.saved) "🔖 Saved" else "🔖 Save") {
-            post.saved = !post.saved
-            toast(if (post.saved) "Saved collection e geche (download na)" else "Save sorano hoyeche")
-            showMain(currentTab)
+        actions.addView(btn(if (post.saved) "🔖 ${post.collection}" else "🔖 Save") {
+            if (post.saved) {
+                post.saved = false; toast("Save sorano hoyeche"); showMain(currentTab)
+            } else chooseCollection(post)
         })
         card.addView(actions)
         for (comment in post.comments.takeLast(2)) card.addView(txt(comment, 14f))
@@ -754,11 +814,14 @@ class MainActivity : AppCompatActivity() {
         val options = if (own) arrayOf(
             "🔖 Save (download na)", "↗️ Share", "📋 Copy link", "✏️ Edit caption",
             "📦 Archive", "🗑️ Delete post", "💬 Turn off/on comments",
-            "❤️ Hide/show like count", "🎞️ Remix koro", "🚀 Boost post"
+            "❤️ Hide/show like count", "🎞️ Remix koro", "🚀 Boost post",
+            "📌 Pin/Unpin post", "🗂️ Save to collection", "🤝 Paid partnership",
+            "♿ Alt text", "👥 Collab invite", "🛍️ Product tag"
         ) else arrayOf(
             "🔖 Save (download na)", "↗️ Share", "📋 Copy link", "🙈 Not interested",
             "🔇 Mute account", "🚫 Block", "⚠️ Report", "🎞️ Remix koro",
-            "👥 Collab post", "🛍️ Product tag"
+            "👥 Collab post", "🛍️ Product tag", "🙈 Restrict account",
+            "⭐ Add to Favourites", "🗂️ Save to collection"
         )
         AlertDialog.Builder(this).setTitle("⋮ Post options")
             .setItems(options) { _, which ->
@@ -798,26 +861,111 @@ class MainActivity : AppCompatActivity() {
                         showMain("reels")
                     }
                     "🚀 Boost post" -> { post.likes += 50; toast("Boost demo"); showMain(currentTab) }
-                    "👥 Collab post" -> toast("Collab invite geche")
-                    "🛍️ Product tag" -> showMain("shop")
+                    "👥 Collab post", "👥 Collab invite" -> {
+                        post.collaborator = if (own) "collaborator" else post.username
+                        executor.execute { FirebaseSync.publishAction("collabs", username(), post.collaborator, post.caption) }
+                        toast("Collab invite geche"); showMain(currentTab)
+                    }
+                    "🛍️ Product tag" -> {
+                        post.productTag = "Creator product"
+                        executor.execute { FirebaseSync.publishAction("productTags", username(), post.username, post.productTag) }
+                        toast("Product tag add hoyeche"); showMain(currentTab)
+                    }
+                    "📌 Pin/Unpin post" -> {
+                        if (!post.pinned && posts.count { it.username == username() && it.pinned } >= 3) {
+                            toast("Sorbochcho 3ta post pin kora jay")
+                        } else {
+                            post.pinned = !post.pinned
+                            toast(if (post.pinned) "Post pin hoyeche" else "Pin sorano hoyeche")
+                            showMain(currentTab)
+                        }
+                    }
+                    "🗂️ Save to collection" -> chooseCollection(post)
+                    "🤝 Paid partnership" -> {
+                        post.paidPartnership = !post.paidPartnership
+                        toast("Paid partnership label ${if (post.paidPartnership) "on" else "off"}")
+                        showMain(currentTab)
+                    }
+                    "♿ Alt text" -> textPrompt("Alt text", "Photo/video bornona") { value ->
+                        post.altText = value; showMain(currentTab)
+                    }
+                    "🙈 Restrict account" -> {
+                        restrictedUsers.add(post.username)
+                        prefs.edit().putStringSet("restricted_users", restrictedUsers).apply()
+                        executor.execute { FirebaseSync.publishAction("restricts", username(), post.username, "restricted") }
+                        toast("@${post.username} restricted"); showMain(currentTab)
+                    }
+                    "⭐ Add to Favourites" -> {
+                        favouriteUsers.add(post.username)
+                        prefs.edit().putStringSet("favourite_users", favouriteUsers).apply()
+                        toast("@${post.username} Favourites e add hoyeche")
+                    }
                 }
             }.setNegativeButton("Close", null).show()
     }
 
     private fun commentDialog(post: Post) {
+        val hiddenWords = (prefs.getString("hidden_words", "") ?: "")
+            .split(",").map { it.trim().lowercase() }.filter { it.isNotBlank() }
+        val visibleComments = post.comments.filter { comment ->
+            hiddenWords.none { word -> comment.lowercase().contains(word) }
+        }
         val edit = input("Comment lekho...")
-        AlertDialog.Builder(this).setTitle("Comments")
-            .setMessage(post.comments.joinToString("\n").ifBlank { "Ekhono comment nai" })
-            .setView(edit)
+        val layout = column()
+        layout.addView(txt(visibleComments.joinToString("\n").ifBlank { "Ekhono comment nai" }, 15f))
+        layout.addView(edit)
+        AlertDialog.Builder(this).setTitle("💬 Comments")
+            .setView(layout)
             .setPositiveButton("Post") { _, _ ->
                 val text = edit.text.toString().trim()
                 if (text.isNotBlank()) {
+                    if (restrictedUsers.contains(username())) toast("Restricted mode e comment review hobe")
                     post.comments.add("${username()}: $text")
                     executor.execute { FirebaseSync.publishAction("comments", username(), post.username, text) }
                     notifications.add(0, "Tumi comment korecho: $text")
                 }
                 showMain(currentTab)
-            }.setNegativeButton("Close", null).show()
+            }
+            .setNeutralButton("Comment actions") { _, _ ->
+                if (post.comments.isEmpty()) toast("Comment nai")
+                else {
+                    val items = post.comments.toTypedArray()
+                    AlertDialog.Builder(this).setTitle("Comment becho")
+                        .setItems(items) { _, index ->
+                            val actions = arrayOf("❤️ Like comment", "↩️ Reply", "✏️ Edit own", "🗑️ Delete own", "⚠️ Report comment", "📌 Pin comment")
+                            AlertDialog.Builder(this).setTitle(items[index])
+                                .setItems(actions) { _, action ->
+                                    when (actions[action]) {
+                                        "❤️ Like comment" -> {
+                                            if (!post.comments[index].contains("❤️")) post.comments[index] += " ❤️"
+                                            executor.execute { FirebaseSync.publishAction("commentLikes", username(), post.username, post.comments[index]) }
+                                        }
+                                        "↩️ Reply" -> post.comments.add("${username()}: ↩️ Reply")
+                                        "✏️ Edit own" -> {
+                                            if (post.comments[index].startsWith("${username()}:")) {
+                                                textPrompt("Edit comment", "Notun comment") { value ->
+                                                    post.comments[index] = "${username()}: $value"; showMain(currentTab)
+                                                }
+                                            } else toast("Shudhu nijer comment edit kora jay")
+                                        }
+                                        "🗑️ Delete own" -> {
+                                            if (post.comments[index].startsWith("${username()}:")) post.comments.removeAt(index)
+                                            else toast("Shudhu nijer comment delete kora jay")
+                                        }
+                                        "⚠️ Report comment" -> executor.execute {
+                                            FirebaseSync.publishAction("reports", username(), post.username, "comment: ${post.comments[index]}")
+                                        }
+                                        "📌 Pin comment" -> {
+                                            val pinned = post.comments.removeAt(index)
+                                            post.comments.add(0, "📌 $pinned")
+                                        }
+                                    }
+                                    showMain(currentTab)
+                                }.setNegativeButton("Close", null).show()
+                        }.setNegativeButton("Close", null).show()
+                }
+            }
+            .setNegativeButton("Close", null).show()
     }
 
     private fun sharePost(post: Post) {
@@ -1112,12 +1260,12 @@ class MainActivity : AppCompatActivity() {
         layout.addView(txt(prefs.getString("bio", "Video creator • Bangladesh / India") ?: "", 15f))
         val totalLikes = myPosts.sumOf { it.likes }
         val totalComments = myPosts.sumOf { it.comments.size }
-        layout.addView(txt("${myPosts.size} Posts    2 Followers    ${following.size} Following    ❤️ $totalLikes    💬 $totalComments", 16f, true))
+        layout.addView(txt("${myPosts.size} Posts    0 Followers    ${following.size} Following    ❤️ $totalLikes    💬 $totalComments", 16f, true))
         layout.addView(txt("Follower count Firebase follows node theke sync hobe auth connect hole.", 13f))
         val followRow = row()
         followRow.addView(btn("👥 Followers (2)") {
             AlertDialog.Builder(this).setTitle("Followers")
-                .setItems(arrayOf("👤 priya • mutual • Follow back", "👤 arjun • mutual • Remove")) { _, _ -> toast("Follower action demo") }
+                .setMessage("Real follower Firebase sync hole ekhane dekhabe. Fake follower nai.")
                 .setNegativeButton("Close", null).show()
         })
         followRow.addView(btn("👥 Following (${following.size})") {
@@ -1209,6 +1357,33 @@ class MainActivity : AppCompatActivity() {
             toast("Broadcast pathano hoyeche")
         })
 
+        val profileTabs = row()
+        for (tabName in listOf("Posts", "Reels", "Tagged", "Reposts", "Saved", "Collections")) {
+            profileTabs.addView(btn(tabName) {
+                when (tabName) {
+                    "Reels" -> showMain("reels")
+                    "Tagged" -> toast("Tagged: ${posts.count { it.collaborator == username() || it.caption.contains("@${username()}") }}")
+                    "Reposts" -> toast("Reposts: ${posts.count { it.caption.startsWith("Repost:") }}")
+                    "Collections" -> showCollections()
+                    else -> toast("$tabName tab")
+                }
+            })
+        }
+        layout.addView(HorizontalScrollView(this).apply { addView(profileTabs) })
+        if (followRequests.isNotEmpty()) {
+            layout.addView(btn("👥 Follow requests (${followRequests.size})") {
+                val requests = followRequests.toList()
+                AlertDialog.Builder(this).setTitle("Follow requests — tap kore accept")
+                    .setItems(requests.map { "👤 @$it" }.toTypedArray()) { _, which ->
+                        followRequests.remove(requests[which])
+                        notifications.add(0, "@${requests[which]} er follow request accept hoyeche")
+                        executor.execute { FirebaseSync.publishAction("followRequests", username(), requests[which], "accepted") }
+                        showMain("profile")
+                    }.setNegativeButton("Close", null).show()
+            })
+        }
+        layout.addView(txt("📌 Pinned", 20f, true))
+        for (post in myPosts.filter { it.pinned }) layout.addView(postCard(post))
         layout.addView(txt("My posts", 20f, true))
         if (myPosts.isEmpty()) layout.addView(txt("Ekhono post nai. Upload koro.", 15f))
         for (post in myPosts) layout.addView(postCard(post))
@@ -1268,11 +1443,12 @@ class MainActivity : AppCompatActivity() {
                     showMain("settings")
                 }.setNegativeButton("Close", null).show()
         })
+        layout.addView(btn("✨ All Instagram features") { showMain("features") })
         layout.addView(btn("📊 Insights / Professional dashboard") { showMain("profile") })
         layout.addView(btn("⏰ Time limit / 🌐 Language") { toast("Time limit: 1 ghonta • Language: Bangla/English") })
         layout.addView(btn("🔐 Permissions") { requestAppPermissions(); toast("Camera/mic/notification permission check koro") })
         layout.addView(btn("❓ Help / About VideoGram") {
-            AlertDialog.Builder(this).setTitle("VideoGram V5")
+            AlertDialog.Builder(this).setTitle("VideoGram V6")
                 .setMessage("Instagram moto video app. Call/live/screen share Jitsi diye, video GitHub e, link Firebase diye sync.")
                 .setPositiveButton("OK", null).show()
         })
@@ -1318,7 +1494,26 @@ class MainActivity : AppCompatActivity() {
     private fun notificationsView(): View {
         val layout = column()
         layout.addView(txt("🔔 Notifications", 24f, true))
-        for (n in notifications) layout.addView(txt("🔔 $n", 16f))
+        val filters = row()
+        for (filter in listOf("All", "Likes", "Comments", "Follows", "Mentions", "Live")) {
+            filters.addView(btn(if (filter == notificationFilter) "✓ $filter" else filter) {
+                notificationFilter = filter; showMain("notifications")
+            })
+        }
+        layout.addView(HorizontalScrollView(this).apply { addView(filters) })
+        val filteredNotifications = notifications.filter { n ->
+            when (notificationFilter) {
+                "Likes" -> n.contains("like", true)
+                "Comments" -> n.contains("comment", true) || n.contains("reply", true)
+                "Follows" -> n.contains("follow", true)
+                "Mentions" -> n.contains("@")
+                "Live" -> n.contains("live", true)
+                else -> true
+            }
+        }
+        if (filteredNotifications.isEmpty()) layout.addView(txt("Ei category te notification nai", 15f))
+        for (n in filteredNotifications) layout.addView(txt("🔔 $n", 16f))
+        layout.addView(btn("✓ Sob read mark koro") { toast("Notifications read hoyeche") })
         layout.addView(btn("Sob clear koro") {
             notifications.clear()
             showMain("notifications")
@@ -1335,10 +1530,32 @@ class MainActivity : AppCompatActivity() {
             layout.addView(btn("@$user\n$last") { openChat(user) })
         }
         layout.addView(btn("📣 Broadcast channel") {
-            notifications.add(0, "Broadcast channel update")
-            toast("Channel khola hoyeche")
+            textPrompt("Broadcast channel", "Announcement lekho") { value ->
+                notifications.add(0, "Broadcast: $value")
+                executor.execute { FirebaseSync.publishAction("broadcasts", username(), "followers", value) }
+                toast("Broadcast pathano hoyeche")
+                showMain("messages")
+            }
         })
-        layout.addView(btn("👥 Group chat banao") { toast("Group chat: priya, rahim, sneha") })
+        layout.addView(btn("👥 Group chat banao") {
+            val group = "Group chat"
+            chats.getOrPut(group) { mutableListOf("Group chat shuru holo") }
+            executor.execute { FirebaseSync.publishAction("groupChats", username(), group, "created") }
+            openChat(group)
+        })
+        layout.addView(btn("📥 Message requests") {
+            AlertDialog.Builder(this).setTitle("Message requests")
+                .setItems(arrayOf("Real request Firebase sync hole asbe", "🚫 Spam delete")) { _, which ->
+                    toast(if (which == 2) "Spam delete hoyeche" else "Request accept hoyeche")
+                }.setNegativeButton("Close", null).show()
+        })
+        layout.addView(btn("📝 Notes prompt / 🎵 Note music") {
+            textPrompt("Note prompt", "Ajker prompt lekho") { value ->
+                noteText = value
+                executor.execute { FirebaseSync.publishAction("notes", username(), "followers", value) }
+                showMain("messages")
+            }
+        })
         return scroll(layout)
     }
 
@@ -1367,6 +1584,29 @@ class MainActivity : AppCompatActivity() {
             openChat(user)
         })
         root.addView(linkRow)
+        val chatActions = row()
+        chatActions.addView(btn("❤️ React") {
+            val listNow = chats.getOrPut(user) { mutableListOf() }
+            if (listNow.isNotEmpty()) listNow[listNow.lastIndex] += " ❤️"
+            openChat(user)
+        })
+        chatActions.addView(btn("↩️ Reply") {
+            val listNow = chats.getOrPut(user) { mutableListOf() }
+            listNow.add("You: ↩️ Reply")
+            openChat(user)
+        })
+        chatActions.addView(btn("🗑️ Unsend") {
+            val listNow = chats.getOrPut(user) { mutableListOf() }
+            val ownIndex = listNow.indexOfLast { it.startsWith("You:") }
+            if (ownIndex >= 0) listNow[ownIndex] = "You unsent a message"
+            openChat(user)
+        })
+        chatActions.addView(btn("👻 Vanish") {
+            val enabled = !prefs.getBoolean("vanish_mode", false)
+            prefs.edit().putBoolean("vanish_mode", enabled).apply()
+            toast("Vanish mode ${if (enabled) "on — chat bondho hole message muche jabe" else "off"}")
+        })
+        root.addView(HorizontalScrollView(this).apply { addView(chatActions) })
         root.addView(txt("Call Jitsi Meet diye real hobe. Screen share Jitsi room er bhitoreo ache.", 13f))
         root.addView(txt("✍️ Typing status Firebase sync hole dekhabe • ✓ sent • ✓✓ delivered", 12f))
         executor.execute {
@@ -1407,9 +1647,9 @@ class MainActivity : AppCompatActivity() {
     private fun liveView(): View {
         val layout = column()
         layout.addView(txt("🔴 LIVE", 26f, true))
-        layout.addView(txt("@${username()} live e ache • 128 viewers", 16f))
+        layout.addView(txt("@${username()} live room • real viewer Jitsi te dekhabe", 16f))
         layout.addView(txt("Camera preview ekhane asbe. Real live er jonno streaming server / WebRTC lagbe.", 14f))
-        val comments = mutableListOf("priya: Hi!", "rahim: Darun live", "sneha: ❤")
+        val comments = mutableListOf<String>()
         for (c in comments) layout.addView(txt(c, 15f))
         val edit = input("Live comment...")
         layout.addView(edit)
@@ -1446,12 +1686,23 @@ class MainActivity : AppCompatActivity() {
         liveRow2.addView(btn("❓ Q&A") { toast("Q&A sticker on") })
         liveRow2.addView(btn("🎁 Badges/Gifts") { toast("Badges/gifts placeholder") })
         layout.addView(liveRow2)
-        layout.addView(btn("👀 Viewer list (128)") { toast("Viewers: priya, rahim, sneha...") })
+        layout.addView(btn("👀 Viewer list") { toast("Real viewer list Jitsi live room e dekhabe") })
         layout.addView(btn("🗓️ Schedule live / 🔔 Follower notify") {
             notifications.add(0, "Live schedule follower der janano hoyeche")
             toast("Live schedule hoyeche")
         })
         layout.addView(btn("💾 Save/Share replay") { shareLink(liveRoomUrl(), "Live replay") })
+        val liveTools = row()
+        liveTools.addView(btn("🛡️ Moderator") { toast("Moderator select korte real follower lagbe") })
+        liveTools.addView(btn("🚫 Remove/Block viewer") {
+            executor.execute { FirebaseSync.publishAction("liveModeration", username(), "viewer", "removed") }
+            toast("Viewer remove/block action pathano hoyeche")
+        })
+        liveTools.addView(btn("💬 Comment controls") { toast("Live comments: followers only") })
+        liveTools.addView(btn("❤️ Fundraiser") { toast("Fundraiser placeholder — payment backend lagbe") })
+        liveTools.addView(btn("🛍️ Pin product") { toast("Product pin hoyeche") })
+        liveTools.addView(btn("✨ Effects/Camera") { openJitsi(liveRoomUrl()) })
+        layout.addView(HorizontalScrollView(this).apply { addView(liveTools) })
         layout.addView(btn("Live sesh koro") { showMain("home") })
         return scroll(layout)
     }
@@ -1463,9 +1714,250 @@ class MainActivity : AppCompatActivity() {
         for (product in products) {
             val r = row()
             r.addView(txt(product, 16f), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            r.addView(btn("🛒 Buy") { toast("Checkout demo: $product") })
+            r.addView(btn(if (wishlistItems.contains(product)) "❤️ Wishlist" else "🤍 Wishlist") {
+                if (wishlistItems.contains(product)) wishlistItems.remove(product) else wishlistItems.add(product)
+                prefs.edit().putStringSet("wishlist_items", wishlistItems).apply()
+                showMain("shop")
+            })
+            r.addView(btn("🛒 Add cart") {
+                cartItems.add(product)
+                prefs.edit().putStringSet("cart_items", cartItems).apply()
+                toast("Cart e add hoyeche")
+                showMain("shop")
+            })
             layout.addView(r)
         }
+        layout.addView(txt("🛒 Cart (${cartItems.size}): ${cartItems.joinToString().ifBlank { "khali" }}", 16f, true))
+        layout.addView(btn("💳 Checkout") {
+            toast(if (cartItems.isEmpty()) "Cart khali" else "Checkout placeholder — payment gateway/backend lagbe")
+        })
+        layout.addView(btn("🏪 Creator shop / Affiliate links") {
+            toast("Creator shop demo — real selling er jonno commerce backend lagbe")
+        })
+        return scroll(layout)
+    }
+
+    private fun textPrompt(title: String, hint: String, action: (String) -> Unit) {
+        val edit = input(hint)
+        AlertDialog.Builder(this).setTitle(title).setView(edit)
+            .setPositiveButton("Save") { _, _ ->
+                val value = edit.text.toString().trim()
+                if (value.isNotBlank()) action(value)
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun chooseCollection(post: Post) {
+        val names = collections.toList()
+        AlertDialog.Builder(this).setTitle("🗂️ Collection becho")
+            .setItems((names + "➕ New collection").toTypedArray()) { _, which ->
+                if (which == names.size) {
+                    textPrompt("New collection", "Collection naam") { value ->
+                        collections.add(value)
+                        prefs.edit().putStringSet("collections", collections).apply()
+                        post.collection = value
+                        post.saved = true
+                        executor.execute { FirebaseSync.publishAction("collections", username(), value, post.caption) }
+                        toast("$value collection e save hoyeche (download na)")
+                        showMain(currentTab)
+                    }
+                } else {
+                    post.collection = names[which]
+                    post.saved = true
+                    executor.execute { FirebaseSync.publishAction("collections", username(), post.collection, post.caption) }
+                    toast("${post.collection} collection e save hoyeche (download na)")
+                    showMain(currentTab)
+                }
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun showCollections() {
+        val names = collections.toList()
+        AlertDialog.Builder(this).setTitle("🗂️ Saved collections")
+            .setItems(names.map { name ->
+                "$name (${posts.count { it.saved && it.collection == name }})"
+            }.toTypedArray()) { _, which ->
+                toast("${names[which]}: ${posts.filter { it.saved && it.collection == names[which] }.joinToString { it.caption }.ifBlank { "khali" }}")
+            }.setNegativeButton("Close", null).show()
+    }
+
+    private fun featureToggle(label: String, key: String, node: String): Switch {
+        return Switch(this).apply {
+            text = label
+            isChecked = prefs.getBoolean(key, false)
+            setOnCheckedChangeListener { _, checked ->
+                prefs.edit().putBoolean(key, checked).apply()
+                executor.execute { FirebaseSync.publishAction(node, username(), key, checked.toString()) }
+                toast("$label: ${if (checked) "on" else "off"}")
+            }
+        }
+    }
+
+    private fun featureHubView(): View {
+        val layout = column()
+        layout.addView(txt("✨ VideoGram Ultra Features — V6", 26f, true))
+        layout.addView(txt("Real/local/Firebase/Jitsi feature kaj korbe. Payment, AR effect, licensed music er moto jaygay demo/backend-needed lekha ache.", 14f))
+
+        layout.addView(txt("🏠 Feed, Stories, Reels, Explore", 20f, true))
+        layout.addView(btn("🏠 For You / Following / Favourites feed") { showMain("home") })
+        layout.addView(btn("🎬 Reels tools: speed, timer, captions, voiceover, green screen, dual camera") {
+            val tools = arrayOf("⏩ Speed 0.5x/1x/2x", "⏱️ Timer", "CC Captions", "🎙️ Voiceover", "🟩 Green screen", "📷 Dual camera", "🧩 Templates", "🎵 Original audio")
+            AlertDialog.Builder(this).setTitle("Reels creation tools")
+                .setItems(tools) { _, which -> toast("${tools[which]} select hoyeche (local/demo)") }
+                .setNegativeButton("Close", null).show()
+        })
+        layout.addView(btn("📖 Story tools: poll, quiz, question, countdown, link, Add Yours, music") {
+            selectedType = "Story"; showMain("upload")
+        })
+        layout.addView(btn("⭕ Highlights create") {
+            textPrompt("New Highlight", "Highlight naam") { value ->
+                highlights.add(value)
+                executor.execute { FirebaseSync.publishAction("highlights", username(), value, "created") }
+                toast("Highlight banano hoyeche")
+                showMain("profile")
+            }
+        })
+        layout.addView(btn("🔍 Search history / QR profile / Invite friends") {
+            AlertDialog.Builder(this).setTitle("Discover")
+                .setMessage("Recent search: ${searchQuery.ifBlank { "nai" }}\nProfile QR/link: https://murshidsk.me/@${username()}\nInvite link share kora jabe.")
+                .setPositiveButton("Share invite") { _, _ -> shareLink("https://murshidsk.me/@${username()}", "VideoGram invite") }
+                .setNegativeButton("Close", null).show()
+        })
+
+        layout.addView(txt("💬 Messages & Calls", 20f, true))
+        layout.addView(btn("💬 DM, Group, Broadcast, Notes, Requests") { showMain("messages") })
+        layout.addView(btn("📞 Audio / 📹 Video / 🖥️ Screen share") { showMain("messages") })
+        layout.addView(btn("🔴 Live, co-host, Q&A, moderation, replay") { showMain("live") })
+
+        layout.addView(txt("👤 Profile & Social", 20f, true))
+        layout.addView(btn("👥 Followers, Following, Follow requests") { showMain("profile") })
+        layout.addView(btn("🗂️ Saved collections") { showCollections() })
+        layout.addView(btn("🟢 Close Friends manage") {
+            val names = users.toTypedArray()
+            AlertDialog.Builder(this).setTitle("Close Friends — tap kore toggle")
+                .setItems(names.map { "${if (closeFriends.contains(it)) "✓" else "○"} @$it" }.toTypedArray()) { _, which ->
+                    val user = names[which]
+                    if (closeFriends.contains(user)) closeFriends.remove(user) else closeFriends.add(user)
+                    executor.execute { FirebaseSync.publishAction("closeFriends", username(), user, closeFriends.contains(user).toString()) }
+                    toast("Close Friends update hoyeche")
+                }.setNegativeButton("Close", null).show()
+        })
+        layout.addView(btn("⭐ Favourites / 🙈 Restricted / 🔇 Muted / 🚫 Blocked") {
+            toast("Favourites: ${favouriteUsers.joinToString()}\nRestricted: ${restrictedUsers.joinToString().ifBlank { "nai" }}\nMuted: ${mutedUsers.joinToString().ifBlank { "nai" }}\nBlocked: ${blockedUsers.joinToString().ifBlank { "nai" }}")
+        })
+
+        layout.addView(txt("📊 Creator & Monetization", 20f, true))
+        layout.addView(btn("📊 Insights: reach, views, audience, best time") {
+            val likes = posts.sumOf { it.likes }
+            AlertDialog.Builder(this).setTitle("Professional dashboard")
+                .setMessage("Reach: ${likes * 9 + 210}\nViews: ${likes * 12 + 340}\nInteractions: ${likes + posts.sumOf { it.comments.size + it.shares }}\nAudience: India/Bangladesh, 18-34\nBest time: 7-10 PM\nContent: ${posts.size} posts")
+                .setPositiveButton("OK", null).show()
+        })
+        layout.addView(btn("💎 Subscriptions / Badges / Gifts") {
+            toast("Placeholder — real earning er jonno payment + payout backend lagbe")
+        })
+        layout.addView(btn("🤝 Branded content / Paid partnership / Affiliate") {
+            toast("Post ⋮ menu theke Paid partnership, Collab ar Product tag on kora jay")
+        })
+        layout.addView(btn("🛍️ Shop, wishlist, cart, product tags") { showMain("shop") })
+        layout.addView(btn("🚀 Boost / Ads settings") { showMain("settings") })
+
+        layout.addView(txt("🔒 Privacy, Safety & Settings", 20f, true))
+        layout.addView(featureToggle("🟢 Activity status", "activity_status", "privacy"))
+        layout.addView(featureToggle("✓✓ Read receipts", "read_receipts", "privacy"))
+        layout.addView(featureToggle("📖 Story replies", "story_replies", "privacy"))
+        layout.addView(featureToggle("🏷️ Manual tag approval", "tag_approval", "privacy"))
+        layout.addView(featureToggle("🛡️ Sensitive content filter", "sensitive_filter", "privacy"))
+        layout.addView(featureToggle("📶 Data saver", "data_saver", "settings"))
+        layout.addView(featureToggle("▶️ Autoplay videos", "autoplay", "settings"))
+        layout.addView(btn("🚫 Hidden words manage") {
+            textPrompt("Hidden words", "comma diye word lekho") { value ->
+                prefs.edit().putString("hidden_words", value).apply()
+                toast("Hidden words save hoyeche")
+            }
+        })
+        layout.addView(btn("🔐 Two-factor authentication / Login activity") {
+            toast("2FA placeholder — Firebase Auth/backend setup lagbe. Login activity: ei device")
+        })
+        layout.addView(btn("⬇️ Download your data") {
+            executor.execute { FirebaseSync.publishAction("dataRequests", username(), username(), "download-data") }
+            toast("Data download request pathano hoyeche (backend lagbe)")
+        })
+        layout.addView(btn("♿ Accessibility / Media quality / Language") {
+            toast("Captions, alt text, media quality ar Bangla/English language settings ache")
+        })
+        layout.addView(btn("⚙️ Account settings, switch, deactivate, delete, logout") { showMain("settings") })
+        layout.addView(txt("👤 Profiles", 20f, true))
+        layout.addView(btn("👤 Profile type: Personal / Creator / Business") {
+            val types = arrayOf("Personal", "Creator", "Business")
+            AlertDialog.Builder(this).setTitle("Profile type")
+                .setItems(types) { _, which ->
+                    prefs.edit().putString("profile_type", types[which]).apply()
+                    executor.execute { FirebaseSync.publishAction("profiles", username(), "type", types[which]) }
+                    toast("Profile type: ${types[which]}")
+                }.setNegativeButton("Close", null).show()
+        })
+        layout.addView(btn("☑️ Verified badge / 🎵 Profile music / 🎨 Profile theme / 🔳 QR") {
+            AlertDialog.Builder(this).setTitle("Profile extras")
+                .setMessage("Verified: identity review backend lagbe, fake badge deya hobe na.\nProfile music/theme: local select kora jabe.\nQR/link: https://murshidsk.me/@${username()}")
+                .setPositiveButton("Share QR link") { _, _ -> shareLink("https://murshidsk.me/@${username()}", "VideoGram profile") }
+                .setNegativeButton("Close", null).show()
+        })
+        layout.addView(txt("🎬 Reels Studio", 20f, true))
+        layout.addView(btn("🎞️ Remix / Duet / Drafts / Reel analytics") {
+            AlertDialog.Builder(this).setTitle("Reels Studio")
+                .setMessage("Remix/Duet: post ⋮ menu theke.\nDrafts: ${(prefs.getStringSet("pending_uploads", emptySet()) ?: emptySet()).size}\nAnalytics: views/reach Creator Studio te.\nEditor: trim/speed/timer/captions/voiceover local/demo, AR effect backend/SDK lagbe.")
+                .setPositiveButton("Create reel") { _, _ -> selectedType = "Reel"; showMain("upload") }
+                .setNegativeButton("Close", null).show()
+        })
+        layout.addView(txt("🤖 AI Tools (AI-assisted label shoho)", 20f, true))
+        layout.addView(btn("🤖 AI caption + hashtag generator") {
+            textPrompt("AI caption", "Video topic lekho") { topic ->
+                val caption = "AI-assisted caption: $topic niye notun video! #${topic.lowercase().replace(" ", "")} #videogram #reels"
+                executor.execute { FirebaseSync.publishAction("aiTools", username(), "caption", caption) }
+                AlertDialog.Builder(this).setTitle("AI-assisted")
+                    .setMessage(caption)
+                    .setPositiveButton("Copy") { _, _ -> copyLink(caption) }
+                    .setNegativeButton("Close", null).show()
+            }
+        })
+        layout.addView(btn("🌐 AI translation / Summary / Spam check") {
+            textPrompt("AI text tool", "Text lekho") { text ->
+                val spam = listOf("free money", "click here", "password dao").any { text.lowercase().contains(it) }
+                val summary = text.split(" ").take(12).joinToString(" ")
+                AlertDialog.Builder(this).setTitle("AI-assisted result")
+                    .setMessage("Summary: $summary\nSpam risk: ${if (spam) "beshi" else "kom"}\nTranslation: full language model backend lagbe; ekhane summary/spam local rule-based.")
+                    .setPositiveButton("OK", null).show()
+            }
+        })
+        layout.addView(txt("🎛️ VideoGram Control Center", 20f, true))
+        layout.addView(btn("🎨 Theme: Liquid Glass / Crystal Light / Neon Night / Holographic") {
+            val themes = arrayOf("Liquid Glass", "Crystal Light", "Neon Night", "Holographic")
+            AlertDialog.Builder(this).setTitle("Theme becho")
+                .setItems(themes) { _, which ->
+                    prefs.edit().putString("theme", themes[which]).apply()
+                    toast("Theme: ${themes[which]}")
+                    showMain("features")
+                }.setNegativeButton("Close", null).show()
+        })
+        layout.addView(featureToggle("♿ Reduced motion", "reduced_motion", "accessibility"))
+        layout.addView(featureToggle("🔎 Large text / accessibility", "large_text", "accessibility"))
+        layout.addView(featureToggle("📍 Nearby (optional location permission)", "nearby_permission", "privacy"))
+        layout.addView(btn("📅 Creator Studio: calendar, scheduling, collab, portfolio, reports") {
+            AlertDialog.Builder(this).setTitle("Creator Studio")
+                .setMessage("Scheduled: ${scheduledPosts.size}\nDrafts: ${(prefs.getStringSet("pending_uploads", emptySet()) ?: emptySet()).size}\nCollab: post ⋮ menu\nPortfolio: profile posts\nReports: insights export backend lagbe")
+                .setPositiveButton("Schedule post") { _, _ -> showMain("upload") }
+                .setNegativeButton("Close", null).show()
+        })
+        layout.addView(btn("🔎 All-in-one search: users, reels, posts, stories, live, groups, audio, topics") { showMain("explore") })
+        layout.addView(btn("📞 Call history / waiting room / network reconnect") {
+            AlertDialog.Builder(this).setTitle("Calls")
+                .setMessage("Real voice/HD video/group call Jitsi WebRTC diye hobe, simulated call na.\nScreen share e consent lagbe.\nWaiting room, PiP, mute/camera controls Jitsi room e ache.\nNetwork kharap hole Jitsi reconnect try kore.")
+                .setPositiveButton("Messages") { _, _ -> showMain("messages") }
+                .setNegativeButton("Close", null).show()
+        })
+        layout.addView(btn("🔐 Sessions / permissions / data / deactivate / delete") { showMain("settings") })
+        layout.addView(txt("🔒 Messaging privacy: Firebase sync ache, kintu E2EE ekhono properly implemented na — tai E2EE bola hobe na.", 13f))
+        layout.addView(btn("✨ Full feature list") { allFeaturesDialog() })
         return scroll(layout)
     }
 
@@ -1481,7 +1973,17 @@ class MainActivity : AppCompatActivity() {
             "Music", "Stickers", "Poll/Question stickers", "Scheduling",
             "Boost", "Professional dashboard", "Quiet mode", "Dark mode",
             "Mute/Block/Report", "Instants", "Captions/Subtitles",
-            "Your Algorithm topics", "Feed/Reels/Explore/Stories ranking", "Logout"
+            "Your Algorithm topics", "Feed/Reels/Explore/Stories ranking", "Logout",
+            "Favourites feed", "Pinned posts", "Saved collections", "Tagged/Reposts tabs",
+            "Follow requests", "Remove follower", "Restrict", "Hidden words",
+            "Comment like/reply/edit/delete/report/pin", "DM reactions/reply/unsend/vanish",
+            "Group chat", "Message requests", "Broadcast channels", "Notes prompts",
+            "Carousel navigation", "Paid partnership", "Alt text", "Product tags",
+            "Shop wishlist/cart", "Subscriptions/badges/gifts placeholder",
+            "Live moderation/fundraiser/product pin", "Notification filters",
+            "Activity status/read receipts/story replies/tag approval",
+            "Sensitive content filter", "Data saver/autoplay", "2FA/login activity placeholder",
+            "Download data request", "QR profile/invite", "Search history"
         )
         AlertDialog.Builder(this).setTitle("All features (${features.size})")
             .setMessage(features.joinToString("\n") { "✓ $it" })

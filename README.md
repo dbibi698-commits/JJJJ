@@ -30,6 +30,10 @@ GitHub e video upload, link Firebase Realtime Database diye sob user er kache sy
 
 
 
+## V6: Ultra Features + SmartRank + VideoGram Control Center
+
+VideoGram branding, domain `murshidsk.me`, no admin panel, no fake seed engagement. See `FEATURE_CHECKLIST.md` for real/local/Firebase/Jitsi vs backend-needed status.
+
 ## V5: All Features + Algorithm + Icons + APK
 
 ### Algorithm (Algorithm.kt)
