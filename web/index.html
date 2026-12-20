@@ -7,9 +7,9 @@
 <meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <script>/* V13 cache kill-switch: old SW/cache delete, ekbar fresh reload */
 (function(){try{
- if(sessionStorage.getItem('vg_v13'))return;
+ if(sessionStorage.getItem('vg_v14'))return;
  var had=false;
- var done=function(){if(had&&!sessionStorage.getItem('vg_v13')){sessionStorage.setItem('vg_v13','1');location.replace(location.pathname+'?v=13')}};
+ var done=function(){if(had&&!sessionStorage.getItem('vg_v14')){sessionStorage.setItem('vg_v14','1');location.replace(location.pathname+'?v=14')}};
  var jobs=[];
  if('serviceWorker' in navigator)jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){if(rs.length)had=true;return Promise.all(rs.map(function(r){return r.unregister()}))}).catch(function(){}));
  if(window.caches)jobs.push(caches.keys().then(function(ks){if(ks.length)had=true;return Promise.all(ks.map(function(k){return caches.delete(k)}))}).catch(function(){}));
@@ -1207,6 +1207,6 @@ document.addEventListener('visibilitychange',async()=>{
 });
 </script>
 
-<script src="wire.js?v=13"></script>
+<script src="wire.js?v=14"></script>
 </body>
 </html>

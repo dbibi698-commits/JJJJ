@@ -231,18 +231,69 @@ document.addEventListener('click',e=>{
   }
   if(v.paused)v.play().catch(()=>{});else v.pause(); // reels tap = stop/play sudhu
 });
+// V14: ek somoye shudhu EKTA video — scroll korlei ager-ta pause+reset
+function vgStopVideo(v,reset){try{v.pause();if(reset&&!v.srcObject&&v.readyState>0)v.currentTime=0}catch(e){}}
+function vgStopOthers(except,reset=true){document.querySelectorAll('video').forEach(v=>{
+  if(v===except||v.hasAttribute('data-thumb'))return;
+  if((except&&except.id==='vgCallSelf'&&v.id==='vgCallVideo')||(except&&except.id==='vgCallVideo'&&v.id==='vgCallSelf'))return;
+  vgStopVideo(v,reset&&!!(v.dataset.media||v.closest('#reels,#feed')))})}
+window.vgStopOthers=vgStopOthers;
+document.addEventListener('play',e=>{const v=e.target;
+  if(v.tagName==='VIDEO'&&!v.hasAttribute('data-thumb'))vgStopOthers(v)},true);
+function vgPauseAll(){document.querySelectorAll('video:not([data-thumb])').forEach(v=>{if(!v.srcObject)vgStopVideo(v,true)})}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)vgPauseAll()});
+window.addEventListener('pagehide',vgPauseAll);
+// V14: sob X/close button — sheet bondho + bhetorer video stop
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const t=(b.textContent||'').trim();
+  if(t!=='×'&&t!=='✕'&&t!=='‹'&&!/^close$/i.test(t))return;
+  const sheet=b.closest('[id^="vg"][id$="Sheet"],[id^="vg"][id$="Screen"],#vgCommentSheet,#vgCreateMenu,#vgLiveSetup,#vgIncoming');
+  if(sheet){sheet.querySelectorAll('video').forEach(v=>vgStopVideo(v,true));sheet.hidden=true}
+},true);
+// page change hole sob pause (nav click)
+document.addEventListener('click',e=>{if(e.target.closest('.nav-item,.drawer-link,[data-page]'))vgPauseAll()},true);
 const mediaIO=new IntersectionObserver(es=>es.forEach(async e=>{
   const el=e.target;
   if(e.isIntersecting&&!el.dataset.loaded){
     el.dataset.loaded='1';
     try{el.src=await fetchMedia(el.dataset.media,el.dataset.mime,+el.dataset.chunks||1);
-      if(el.tagName==='VIDEO'){const st=vgSettings();el.preload=st.dataSaver?'none':'auto';el.muted=!vgSoundOn;el.volume=1;if(el.closest('#reels')&&st.autoplay!==false&&!st.dataSaver)el.play().catch(()=>{})}
+      if(el.tagName==='VIDEO'){const st=vgSettings();el.preload=st.dataSaver?'none':'auto';el.muted=!vgSoundOn;el.volume=1;vgMaybePlay(el)}
     }catch(err){el.dataset.loaded='';const d=document.createElement('div');d.className='info';d.textContent='Media load fail — tap kore retry';d.onclick=()=>{d.remove();mediaIO.observe(el)};el.after(d)}
     const all=[...document.querySelectorAll('video[data-media]')];const nx=all[all.indexOf(el)+1];
     if(nx&&nx.dataset.media)fetchMedia(nx.dataset.media,nx.dataset.mime,+nx.dataset.chunks||1).catch(()=>{});
-  }else if(!e.isIntersecting&&el.tagName==='VIDEO')el.pause();
+  }else if(!e.isIntersecting&&el.tagName==='VIDEO')vgStopVideo(el,true);
 }),{threshold:.2,rootMargin:'1200px'});
-function hydrate(root){(root||document).querySelectorAll('[data-media]:not([data-obs])').forEach(el=>{el.dataset.obs='1';mediaIO.observe(el)})}
+const playIO=new IntersectionObserver(es=>es.forEach(e=>{
+  const v=e.target;
+  if(e.intersectionRatio>=0.6&&v.closest('#reels.active')){vgStopOthers(v);vgMaybePlay(v)}
+  else vgStopVideo(v,true); // scroll kore sore gelei sathe sathe bondho+reset
+}),{threshold:[0,0.25,0.6,0.9]});
+function vgMaybePlay(v){
+  if(!v||v.tagName!=='VIDEO'||!v.closest('#reels.active'))return;
+  const r=v.getBoundingClientRect();
+  const vis=Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.top,0));
+  if(r.height&&vis/r.height<0.6)return;
+  const st=vgSettings();if(st.autoplay===false||st.dataSaver)return;
+  if(!v.src){if(v.dataset.media&&!v.dataset.loaded){v.dataset.loaded='1';
+    fetchMedia(v.dataset.media,v.dataset.mime,+v.dataset.chunks||1)
+      .then(u=>{v.src=u;v.muted=!vgSoundOn;v.volume=1;vgStopOthers(v);v.play().catch(()=>{})})
+      .catch(()=>{v.dataset.loaded=''})}return}
+  v.muted=!vgSoundOn;v.volume=1;vgStopOthers(v);v.play().catch(()=>{});
+}
+window.vgMaybePlay=vgMaybePlay;
+// scroll-er majheo ager video bajbe na: scroll event-ei check
+let vgScrollRaf=0;
+document.addEventListener('scroll',e=>{
+  if(vgScrollRaf)return;vgScrollRaf=requestAnimationFrame(()=>{vgScrollRaf=0;
+    document.querySelectorAll('#reels video').forEach(v=>{
+      const r=v.getBoundingClientRect();
+      const vis=Math.max(0,Math.min(r.bottom,innerHeight)-Math.max(r.top,0));
+      if(!r.height||vis/r.height<0.6)vgStopVideo(v,true)});
+  });
+},true);
+function hydrate(root){(root||document).querySelectorAll('[data-media]:not([data-obs])').forEach(el=>{el.dataset.obs='1';mediaIO.observe(el);
+  if(el.tagName==='VIDEO'&&el.closest('#reels'))playIO.observe(el)})}
 
 // ---------- feed / reels ----------
 function mediaHtml(p,cls,noControls){
@@ -257,19 +308,19 @@ function mediaHtml(p,cls,noControls){
 function postCard(p){
   return `<article class="post"><div class="posthead"><img class="avatar" src="${esc(avatarFor(p.username))}">
   <div><div class="user">${esc(nameFor(p.username))}</div><div class="sub">@${esc(p.username)} · ${esc(p.type||'Post')}</div></div><div class="more">•••</div></div>${mediaHtml(p,'photo')}
-  <div class="actions"><svg onclick="vgLike(this,'${esc(p.username)}')" viewBox="0 0 24 24"><path d="M12 21s-9-5.5-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.5-9 12-9 12z"/></svg>
-  <svg onclick="vgComment('${esc(p.id)}','${esc(p.username)}')" viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-9 8.5 9 9 0 0 1-4-.9L3 21l1.9-4.5A8 8 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5z"/></svg>
-  <svg onclick="vgShare('${esc(p.username)}','${esc(p.caption)}')" viewBox="0 0 24 24"><path d="M21 3 3 10l7 3 3 8z"/></svg>
+  <div class="actions"><span class="vg-act"><svg onclick="vgLike(this,'${esc(p.username)}','${esc(p.id)}')" viewBox="0 0 24 24"><path d="M12 21s-9-5.5-9-12a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6.5-9 12-9 12z"/></svg><small data-like-count="${esc(p.id)}">${p.likeCount||0}</small></span>
+  <span class="vg-act"><svg onclick="vgComment('${esc(p.id)}','${esc(p.username)}')" viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-9 8.5 9 9 0 0 1-4-.9L3 21l1.9-4.5A8 8 0 0 1 3 11.5 8.5 8.5 0 0 1 12 3a8.5 8.5 0 0 1 9 8.5z"/></svg><small data-comment-count="${esc(p.id)}">${p.commentCount||0}</small></span>
+  <span class="vg-act"><svg onclick="vgShare('${esc(p.username)}','${esc(p.caption)}','${esc(p.id)}')" viewBox="0 0 24 24"><path d="M21 3 3 10l7 3 3 8z"/></svg><small data-share-count="${esc(p.id)}">${p.shareCount||0}</small></span>
   <svg class="save" onclick="vgSave('${esc(p.id)}')" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></div>
-  <div class="info"><div class="like">${p.likes||0} likes</div><b>@${esc(p.username)}</b> ${esc(p.caption)}<div class="comment" onclick="vgComment('${esc(p.id)}','${esc(p.username)}')">💬 <span data-comment-count="${esc(p.id)}">${p.commentCount||0}</span> comments — tap kore dekho / comment koro</div></div></article>`;
+  <div class="info"><div class="like"><span data-like-count="${esc(p.id)}">${p.likeCount||0}</span> likes</div><b>@${esc(p.username)}</b> ${esc(p.caption)}<div class="comment" onclick="vgComment('${esc(p.id)}','${esc(p.username)}')">💬 <span data-comment-count="${esc(p.id)}">${p.commentCount||0}</span> comments — tap kore dekho / comment koro</div></div></article>`;
 }
 async function loadFeed(){
-  const[data,commentsData]=await Promise.all([get('/posts'),get('/comments'),loadUsers()]);
+  const[data,commentsData,likesData,sharesData]=await Promise.all([get('/posts'),get('/comments'),get('/postLikes'),get('/shareRecords'),loadUsers()]);
   const cCounts={};if(commentsData)Object.values(commentsData).forEach(c=>{if(c&&c.postId)cCounts[c.postId]=(cCounts[c.postId]||0)+1});
   const list=data?Object.entries(data).map(([id,p])=>({...p,id})).filter(p=>p&&p.username&&(!p.expiresAt||p.expiresAt>Date.now()))
-    .map(p=>({...p,commentCount:cCounts[p.id]||0})).filter(p=>p.username===me()||!(usersMap[p.username]&&usersMap[p.username].private)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)):[];
+    .map(p=>({...p,commentCount:cCounts[p.id]||0,likeCount:(p.likes||0)+((likesData&&likesData[p.id])?Object.keys(likesData[p.id]).length:0),shareCount:sharesData?Object.values(sharesData).filter(x=>x&&x.postId===p.id).length:0})).filter(p=>p.username===me()||!(usersMap[p.username]&&usersMap[p.username].private)).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0)):[];
   allPosts=list;
-  const sig=list.map(p=>p.id+':'+(p.likes||0)+':'+p.commentCount).join('|')+'#'+Object.keys(usersMap).join(',');
+  const sig=list.map(p=>p.id+':'+p.likeCount+':'+p.commentCount+':'+p.shareCount).join('|')+'#'+Object.keys(usersMap).join(',');
   if(sig!==feedSig){
     feedSig=sig;
     if($('feed'))$('feed').innerHTML=list.length?list.map(postCard).join(''):'<div class="info" style="padding:20px 15px">Ekhono post nai — Create theke prothom video/photo upload koro.</div>';
@@ -279,9 +330,9 @@ async function loadFeed(){
     if(reels)reels.innerHTML=vids.length?vids.map(p=>`<div class="reel">${mediaHtml(p,'',true)}
       <div class="reelinfo"><b>@${esc(p.username)}</b><p>${esc(p.caption)}</p></div>
       <div class="vg-rail">
-       <button aria-label="Like" onclick="vgLike(this,'${esc(p.username)}')">♥<small>${p.likes||0}</small></button>
+       <button aria-label="Like" onclick="vgLike(this,'${esc(p.username)}','${esc(p.id)}')">♥<small data-like-count="${esc(p.id)}">${p.likeCount||0}</small></button>
        <button aria-label="Comment" onclick="vgComment('${esc(p.id)}','${esc(p.username)}')">💬<small data-comment-count="${esc(p.id)}">${p.commentCount||0}</small></button>
-       <button aria-label="Share" onclick="vgShare('${esc(p.username)}','${esc(p.caption)}')">➤<small>Share</small></button>
+       <button aria-label="Share" onclick="vgShare('${esc(p.username)}','${esc(p.caption)}','${esc(p.id)}')">➤<small data-share-count="${esc(p.id)}">${p.shareCount||0}</small></button>
        <button aria-label="Message" onclick="openQuickPage('messages');openConversation('${esc(p.username)}')">✉<small>Message</small></button>
        <button aria-label="Save" onclick="vgSave('${esc(p.id)}')">🔖<small>Save</small></button>
        <button aria-label="More" onclick="vgMore('${esc(p.username)}')">•••</button>
@@ -304,9 +355,19 @@ async function loadFeed(){
   }
   renderProfile();loadChats();
 }
-window.vgLike=(el,target)=>{like(el);if(me())post('/likes',{username:me(),target,createdAt:Date.now()}).catch(()=>toast('Like offline — internet check koro'))};
+function vgBumpCount(attr,id,delta){document.querySelectorAll('['+attr+'="'+id+'"]').forEach(e=>{e.textContent=Math.max(0,(+e.textContent||0)+delta)})}
+window.vgLike=async(el,target,postId)=>{like(el);if(!me()||!postId)return;
+  try{const cur=await get('/postLikes/'+postId+'/'+me());
+    if(cur){await req('/postLikes/'+postId+'/'+me(),'DELETE');vgBumpCount('data-like-count',postId,-1)}
+    else{await put('/postLikes/'+postId+'/'+me(),true);vgBumpCount('data-like-count',postId,1);
+      post('/likes',{username:me(),target,postId,createdAt:Date.now()}).catch(()=>{})}
+  }catch(e){toast('Like offline — internet check koro')}};
 window.vgComment=target=>{if(!me())return;const c=prompt('Comment lekho');if(c&&c.trim())post('/comments',{username:me(),target,value:c.trim(),createdAt:Date.now()}).then(()=>toast('Comment posted ✓')).catch(()=>toast('Comment fail — internet check koro'))};
-window.vgShare=(u,caption)=>{const text='@'+u+': '+(caption||'')+' https://murshidsk.me/';if(navigator.share)navigator.share({text}).catch(()=>{});else{navigator.clipboard&&navigator.clipboard.writeText(text);toast('Share link copy hoyeche ✓')}};
+window.vgShare=(u,caption,postId)=>{const text='@'+u+': '+(caption||'')+' https://murshidsk.me/';
+  if(postId){vgBumpCount('data-share-count',postId,1); // realtime increment
+    if(me())post('/shareRecords',{postId,username:me(),target:u,createdAt:Date.now()}).catch(()=>{})}
+  if(navigator.share)navigator.share({text}).catch(()=>{});
+  else{navigator.clipboard&&navigator.clipboard.writeText(text);toast('Share link copy hoyeche ✓')}};
 
 // ---------- upload (real file first, then post) ----------
 const origSwitch=window.switchUpload;
@@ -451,7 +512,7 @@ function clearDemo(){
   if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
 }
 clearDemo();loadFeed();
-document.addEventListener('click',e=>{if(e.target.tagName==='VIDEO'&&e.target.closest('#reels')){e.target.paused?e.target.play():e.target.pause()}},true);
+// V14: duplicate tap-toggle handler removed (double-toggle bug)
 setInterval(()=>{if(document.hidden)return;
   if(document.querySelector('#home.active,#reels.active,#profile.active'))loadFeed();
   if(document.querySelector('#messages.active'))loadChats();
@@ -568,7 +629,7 @@ window.vgMore=target=>{
 };
 
 // ---------- V12: settings all working + comment sheet + create-menu fix ----------
-const VG_VER='13';
+const VG_VER='14';
 (function(){ // create menu must NEVER show on entry; Cancel/backdrop close
   const st=document.createElement('style');
   st.textContent=`#vgCreateMenu[hidden],#vgCommentSheet[hidden]{display:none!important}
@@ -578,7 +639,7 @@ const VG_VER='13';
   .vg-input{width:100%;padding:12px;border-radius:16px;border:1px solid #ffffff33;background:#ffffff10;color:#fff;outline:none;margin:6px 0}
   select.vg-input option{color:#111}
   body.vg-reduce-motion *{animation:none!important;transition:none!important}
-  body.vg-large-text{font-size:118%} body.vg-contrast{filter:contrast(1.25)}
+  body.vg-large-text{font-size:118%} body.vg-contrast .page,body.vg-contrast header{filter:contrast(1.25)}
   body.vg-no-glass *{backdrop-filter:none!important}`;
   document.head.appendChild(st);
   const m=$('vgCreateMenu');if(m){m.hidden=true;
@@ -622,10 +683,10 @@ const timeAgo=t=>{const d=(Date.now()-t)/1000;if(d<60)return'now';if(d<3600)retu
 let commentPost=null,commentOwner='',commentTimer=null,replyTo=null;
 (function(){
   const ov=document.createElement('div');ov.id='vgCommentSheet';ov.hidden=true;
-  ov.style.cssText='position:fixed;inset:0;z-index:95;background:rgba(5,5,18,.55);backdrop-filter:blur(12px);display:grid;place-items:end center';
+  ov.style.cssText='position:fixed;inset:0;z-index:1000;pointer-events:auto;background:rgba(5,5,18,.55);backdrop-filter:blur(12px);display:grid;place-items:end center';
   ov.innerHTML=`<div style="width:min(96vw,520px);max-height:82dvh;display:flex;flex-direction:column;border-radius:28px 28px 0 0;border:1px solid #ffffff55;background:rgba(18,18,38,.92);backdrop-filter:blur(30px);color:#fff;padding:16px">
    <div style="display:flex;align-items:center;justify-content:space-between"><b id="vgCommentTitle">Comments</b>
-   <button id="vgCommentClose" style="border:0;background:none;color:#fff;font-size:24px;cursor:pointer">×</button></div>
+   <button class="vg-x" id="vgCommentClose" style="border:0;background:none;color:#fff;font-size:24px;cursor:pointer">×</button></div>
    <div id="vgCommentList" style="overflow-y:auto;flex:1;padding:10px 2px;min-height:180px"></div>
    <div id="vgReplyHint" style="font-size:12px;color:#b7aaff"></div>
    <div style="display:flex;gap:9px;align-items:center">
@@ -901,7 +962,7 @@ function vgSheet(id,html){
   let ov=$(id);
   if(!ov){ov=document.createElement('div');ov.id=id;document.body.appendChild(ov)}
   ov.hidden=false;
-  ov.style.cssText='position:fixed;inset:0;z-index:96;background:rgba(5,5,18,.72);backdrop-filter:blur(16px);display:grid;place-items:end center';
+  ov.style.cssText='position:fixed;inset:0;z-index:1000;pointer-events:auto;background:rgba(5,5,18,.72);backdrop-filter:blur(16px);display:grid;place-items:end center';
   ov.innerHTML=html;return ov;
 }
 const liveCard=inner=>`<div style="width:min(96vw,540px);max-height:92dvh;overflow-y:auto;border-radius:28px 28px 0 0;border:1px solid #ffffff55;background:rgba(16,16,36,.95);backdrop-filter:blur(30px);color:#fff;padding:18px">${inner}</div>`;
@@ -912,7 +973,7 @@ window.vgLiveSetup=(heading)=>{
   let thumb='';
   const ov=vgSheet('vgLiveSetup',liveCard(`
    <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px">🔴 ${heading||'Live Streaming'}</b>
-   <button id="liveSetupClose" style="border:0;background:none;color:#fff;font-size:26px;cursor:pointer">×</button></div>
+   <button class="vg-x" id="liveSetupClose" style="border:0;background:none;color:#fff;font-size:26px;cursor:pointer">×</button></div>
    <p style="color:#b9bdd6;font-size:13px">Thumbnail choose koro, title/caption lekho, tarpor Start Live — live feed ar story-te sobai dekhte parbe, tap kore app-er bhitorei watch korbe.</p>
    <div id="liveThumbBox" style="height:190px;border-radius:22px;border:1.5px dashed #ffffff55;display:grid;place-items:center;cursor:pointer;background:#ffffff0d;overflow:hidden">
      <span id="liveThumbHint" style="text-align:center">🖼️<br><b>Thumbnail choose koro</b><br><small style="color:#9da2b7">Tap kore photo select</small></span>
@@ -976,7 +1037,7 @@ function vgLiveScreen(live,isHost){
    <div style="display:flex;justify-content:space-between;align-items:center">
     <span style="background:#ff2d55;padding:5px 12px;border-radius:16px;font-weight:900;font-size:12px">🔴 LIVE</span>
     <span id="vgLiveViewers" style="color:#cfd2e6;font-size:13px">👁 0 watching</span>
-    <button id="vgLiveClose" style="border:0;background:none;color:#fff;font-size:26px;cursor:pointer">×</button></div>
+    <button class="vg-x" id="vgLiveClose" style="border:0;background:none;color:#fff;font-size:26px;cursor:pointer">×</button></div>
    <b style="display:block;margin:10px 0 2px">${esc(live.title||'Live')}</b>
    <small style="color:#9da2b7">@${esc(live.host)}${live.code?' · Code '+esc(live.code):''}</small>
    <video id="vgLiveVideo" autoplay playsinline style="width:100%;aspect-ratio:9/13;max-height:52dvh;object-fit:cover;border-radius:22px;background:#000;margin-top:10px"></video>
@@ -1246,7 +1307,7 @@ window.vgFollowList=async(user,kind)=>{
   const ov=vgSheet('vgFollowSheet',liveCard(`
    <div style="display:flex;justify-content:space-between;align-items:center">
     <b style="font-size:18px">${kind==='followers'?'Followers':'Following'} · ${rows.length}</b>
-    <button onclick="document.getElementById('vgFollowSheet').hidden=true" style="border:0;background:none;color:#fff;font-size:26px;cursor:pointer">×</button></div>
+    <button class="vg-x" onclick="document.getElementById('vgFollowSheet').hidden=true" style="border:0;background:none;color:#fff;font-size:26px;cursor:pointer">×</button></div>
    ${rows.length?rows.map(f=>{const other=kind==='followers'?f.follower:f.following;return `
     <div style="display:flex;gap:12px;align-items:center;padding:11px 0;border-bottom:1px solid #ffffff14;cursor:pointer" onclick="document.getElementById('vgFollowSheet').hidden=true;vgVisitProfile('${esc(other)}')">
      <img src="${esc(avatarFor(other))}" style="width:46px;height:46px;border-radius:50%;object-fit:cover">
@@ -1266,7 +1327,7 @@ window.vgVisitProfile=async(user)=>{
   const mine=allPosts.filter(x=>x.username===user);
   const isFollowing=follows.some(f=>f.follower===me()&&f.following===user);
   const ov=vgSheet('vgVisitSheet',liveCard(`
-   <button onclick="document.getElementById('vgVisitSheet').hidden=true" style="border:0;background:none;color:#fff;font-size:26px;cursor:pointer">‹</button>
+   <button class="vg-x" onclick="document.getElementById('vgVisitSheet').hidden=true" style="border:0;background:none;color:#fff;font-size:26px;cursor:pointer">‹</button>
    <div style="text-align:center">
     <img src="${esc(avatarFor(user))}" onclick="vgPlayStory('${esc(user)}')" style="width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid #ff2d55;cursor:pointer" title="Story">
     <b style="display:block;font-size:20px;margin-top:8px">${esc(p.name||user)}</b>
@@ -1301,13 +1362,13 @@ window.vgPlayPost=async(postId)=>{
   const ov=vgSheet('vgPlaySheet',liveCard(`
    <div style="display:flex;justify-content:space-between;align-items:center">
     <b>@${esc(p.username)}</b><span style="color:#9da2b7">👁 ${p.views||0} views</span>
-    <button onclick="document.getElementById('vgPlaySheet').hidden=true" style="border:0;background:none;color:#fff;font-size:26px;cursor:pointer">×</button></div>
+    <button class="vg-x" onclick="document.getElementById('vgPlaySheet').hidden=true" style="border:0;background:none;color:#fff;font-size:26px;cursor:pointer">×</button></div>
    ${mediaHtml(p,'')}
    <p>${esc(p.caption||'')}</p>
    <div style="display:flex;gap:14px;font-size:20px">
-    <span style="cursor:pointer" onclick="vgLike(this,'${esc(p.username)}')">♥</span>
-    <span style="cursor:pointer" onclick="vgComment('${esc(p.id)}','${esc(p.username)}')">💬</span>
-    <span style="cursor:pointer" onclick="vgShare('${esc(p.username)}','${esc(p.caption||'')}')">➤</span>
+    <span class="vg-act" style="cursor:pointer" onclick="vgLike(this,'${esc(p.username)}','${esc(p.id)}')">♥<small data-like-count="${esc(p.id)}">${p.likeCount||0}</small></span>
+    <span class="vg-act" style="cursor:pointer" onclick="vgComment('${esc(p.id)}','${esc(p.username)}')">💬<small data-comment-count="${esc(p.id)}">${p.commentCount||0}</small></span>
+    <span class="vg-act" style="cursor:pointer" onclick="vgShare('${esc(p.username)}','${esc(p.caption||'')}','${esc(p.id)}')">➤<small data-share-count="${esc(p.id)}">${p.shareCount||0}</small></span>
     <span style="cursor:pointer" onclick="vgSave('${esc(p.id)}')">🔖</span>
    </div>`));
   ov.querySelectorAll('video,img').forEach(el=>el.style.cssText='width:100%;max-height:62dvh;object-fit:contain;border-radius:18px;background:#000');
@@ -1404,7 +1465,7 @@ setInterval(()=>{document.querySelectorAll('#feed .post,#reels .reel').forEach((
     document.querySelectorAll('#feed .post').forEach((el,i)=>{
       const p=allPosts[i];if(!p||el.dataset.vgView)return;el.dataset.vgView='1';el.dataset.postId=p.id;
       const like=el.querySelector('.info .like');
-      if(like)like.innerHTML=(p.likes||0)+' likes · <span data-view-count="'+p.id+'">👁 '+(p.views||0)+'</span> views';
+      if(like)like.innerHTML=(p.likeCount||0)+' likes · <span data-view-count="'+p.id+'">👁 '+(p.views||0)+'</span> views';
       const head=el.querySelector('.posthead .avatar,.posthead img');
       if(head){head.style.cursor='pointer';head.onclick=()=>vgPlayStory(p.username)}
       const userEl=el.querySelector('.posthead .user');
@@ -1428,7 +1489,12 @@ setInterval(()=>{document.querySelectorAll('#feed .post,#reels .reel').forEach((
 (function(){
   const st=document.createElement('style');
   st.textContent=`html,body{height:100dvh;overscroll-behavior:none}
-  .nav-dock{position:fixed!important;left:50%;transform:translateX(-50%);z-index:80}
+  [hidden]{display:none!important}
+  .vg-x{position:relative!important;z-index:1002!important;pointer-events:auto!important;min-width:44px;min-height:44px;display:grid;place-items:center}
+  .bottom.nav-dock{position:fixed!important;left:0!important;right:0!important;margin-left:auto!important;margin-right:auto!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;transform:none!important;animation:none!important;z-index:999!important}
+  body{transform:none!important;filter:none!important}
+  .vg-act{display:inline-flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer}
+  .vg-act small{font-size:11px;font-weight:700;color:inherit}
   video{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
   .vg-progress{position:relative;height:22px;margin:-26px 10px 4px;z-index:6;display:flex;align-items:center;gap:8px;cursor:pointer;touch-action:none}
   .vg-progress .track{flex:1;height:4px;border-radius:4px;background:#ffffff44;overflow:hidden}
@@ -1473,6 +1539,7 @@ setInterval(()=>{document.querySelectorAll('#feed .post,#reels .reel').forEach((
   const reFS=()=>{if(wantFS&&!document.fullscreenElement&&document.documentElement.requestFullscreen)
     document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})};
   document.addEventListener('pointerdown',()=>setTimeout(reFS,50));
-  document.addEventListener('change',e=>{if(e.target.type==='file')setTimeout(reFS,300)},true);
+  document.addEventListener('change',e=>{if(e.target.type==='file'){setTimeout(reFS,150);setTimeout(reFS,600)}},true);
+  document.addEventListener('click',e=>{if(e.target.closest('input[type=file],label'))setTimeout(reFS,400)},true);
   window.addEventListener('focus',()=>setTimeout(reFS,300));
 })();
