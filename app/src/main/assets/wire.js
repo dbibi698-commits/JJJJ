@@ -1,4 +1,4 @@
-// VideoGram V12 wiring — design/CSS/HTML is the user's newest file, unchanged.
+// VideoGram V13 wiring — design/CSS/HTML is the user's newest file, unchanged.
 // Real media: Firebase Storage bucket does not exist (404), so media files are
 // stored as base64 chunks in Firebase RTDB /media and played back via blob URLs.
 // No API secret/token in client (Firebase web apiKey is public config).
@@ -8,6 +8,7 @@ const LIVEKIT_URL='wss://videogram-xlswshh0.livekit.cloud';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const me=()=>localStorage.getItem('vg_user')||'';
+window.createMeeting=()=>{if(window.vgLiveSetup)window.vgLiveSetup('Live Streaming')}; // V13: streaming kokhono external site-e jabe na
 const req=(path,method,data)=>fetch(DB+path+'.json'+(method==='GET'?'':'?print=silent'),{method,headers:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)})
   .then(async r=>{if(!r.ok)throw new Error('Firebase '+r.status);const t=await r.text();return t?JSON.parse(t):null});
 const get=path=>req(path,'GET').catch(()=>null);
@@ -138,7 +139,7 @@ window.openSettingDetail=key=>{
 };
 
 // ---------- real media storage (RTDB chunks) ----------
-const CHUNK=384*1024;
+const CHUNK=192*1024; // choto chunk = fast parallel fetch
 function b64(buf){let s='';const b=new Uint8Array(buf);for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));return btoa(s)}
 function unb64(s){const bin=atob(s),b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return b}
 async function imageDataUrl(file,max,q){
@@ -158,27 +159,45 @@ async function prepareFile(file){
   }
   return{blob:file,mime:file.type||'video/mp4',kind:'video'};
 }
+async function makePoster(file){
+  if(!file.type.startsWith('video/'))return '';
+  const url=URL.createObjectURL(file);
+  try{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.src=url;
+    await new Promise((res,rej)=>{v.onloadeddata=res;v.onerror=rej;setTimeout(rej,4000)});
+    v.currentTime=Math.min(0.5,(v.duration||1)/2);
+    await new Promise(r=>{v.onseeked=r;setTimeout(r,1500)});
+    const c=document.createElement('canvas');const sc=Math.min(1,360/(v.videoWidth||360));
+    c.width=Math.round((v.videoWidth||360)*sc);c.height=Math.round((v.videoHeight||640)*sc);
+    c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+    return c.toDataURL('image/jpeg',0.6);
+  }catch(e){return ''}finally{URL.revokeObjectURL(url)}
+}
 async function uploadMedia(file,onProg){
+  const poster=await makePoster(file);
   const{blob,mime,kind}=await prepareFile(file);
   const buf=await blob.arrayBuffer();
   const chunks=Math.ceil(buf.byteLength/CHUNK);
   const id='m'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-  for(let i=0;i<chunks;i++){
-    const part=b64(buf.slice(i*CHUNK,(i+1)*CHUNK));
-    let ok=false,err;
-    for(let t=0;t<3&&!ok;t++){try{await put('/media/'+id+'/chunks/'+i,part);ok=true}catch(e){err=e;await new Promise(r=>setTimeout(r,600*(t+1)))}}
-    if(!ok)throw new Error('Upload fail chunk '+(i+1)+'/'+chunks+' — internet check kore Publish abar chap dao (retry)');
-    if(onProg)onProg(Math.round((i+1)/chunks*90));
+  let done=0;
+  for(let i=0;i<chunks;i+=4){
+    await Promise.all([0,1,2,3].map(async j=>{const n=i+j;if(n>=chunks)return;
+      const part=b64(buf.slice(n*CHUNK,(n+1)*CHUNK));
+      let ok=false;
+      for(let t=0;t<3&&!ok;t++){try{await put('/media/'+id+'/chunks/'+n,part);ok=true}catch(e){await new Promise(r=>setTimeout(r,500*(t+1)))}}
+      if(!ok)throw new Error('Upload fail chunk '+(n+1)+'/'+chunks+' — internet check kore Publish abar chap dao (retry)');
+      done++;if(onProg)onProg(Math.round(done/chunks*90));
+    }));
   }
   await put('/media/'+id+'/meta',{mime,kind,size:buf.byteLength,chunks,username:me(),createdAt:Date.now()});
-  return{mediaId:id,mime,kind,size:buf.byteLength,chunks};
+  mediaCache[id]=Promise.resolve(URL.createObjectURL(blob)); // nijer video sathe sathe play
+  return{mediaId:id,mime,kind,size:buf.byteLength,chunks,poster};
 }
 function fetchMedia(id,mime,chunks){
   if(mediaCache[id])return mediaCache[id];
   mediaCache[id]=(async()=>{
     const parts=new Array(chunks);
-    for(let i=0;i<chunks;i+=4){
-      await Promise.all([0,1,2,3].map(async j=>{const n=i+j;if(n>=chunks)return;
+    for(let i=0;i<chunks;i+=8){
+      await Promise.all([0,1,2,3,4,5,6,7].map(async j=>{const n=i+j;if(n>=chunks)return;
         const s=await get('/media/'+id+'/chunks/'+n);
         if(typeof s!=='string')throw new Error('media chunk missing');
         parts[n]=unb64(s)}));
@@ -187,24 +206,51 @@ function fetchMedia(id,mime,chunks){
   })().catch(e=>{delete mediaCache[id];throw e});
   return mediaCache[id];
 }
+// Sound ON default: browser policy-te prothom tap porjonto muted, tarpor sob unmute. Mute option nai.
+let vgSoundOn=false;
+function vgUnmuteAll(){if(vgSoundOn)return;vgSoundOn=true;
+  document.querySelectorAll('video:not([data-thumb])').forEach(v=>{v.muted=false;v.volume=1});
+}
+document.addEventListener('pointerdown',vgUnmuteAll,{once:false});
+document.addEventListener('keydown',vgUnmuteAll);
+document.addEventListener('click',e=>{
+  const v=e.target.closest&&e.target.closest('video:not([data-thumb])');
+  if(!v||e.target.closest('button,a,input,textarea,select,.vg-progress'))return;
+  vgUnmuteAll();
+  if(!v.closest('#reels')){ // feed tap -> Reels player-e oi video sound-soho
+    v.pause();
+    const mid=v.dataset.media;
+    try{openQuickPage('reels')}catch(_){}
+    setTimeout(()=>{
+      const rv=[...document.querySelectorAll('#reels video')].find(x=>mid&&x.dataset.media===mid)||document.querySelector('#reels video');
+      if(rv){rv.scrollIntoView({behavior:'instant',block:'start'});rv.muted=false;rv.volume=1;
+        if(!rv.src&&rv.dataset.media)fetchMedia(rv.dataset.media,rv.dataset.mime,+rv.dataset.chunks||1).then(u=>{rv.src=u;rv.play().catch(()=>{})}).catch(()=>{});
+        else rv.play().catch(()=>{});}
+    },80);
+    return;
+  }
+  if(v.paused)v.play().catch(()=>{});else v.pause(); // reels tap = stop/play sudhu
+});
 const mediaIO=new IntersectionObserver(es=>es.forEach(async e=>{
   const el=e.target;
   if(e.isIntersecting&&!el.dataset.loaded){
     el.dataset.loaded='1';
     try{el.src=await fetchMedia(el.dataset.media,el.dataset.mime,+el.dataset.chunks||1);
-      if(el.tagName==='VIDEO'){const st=vgSettings();el.preload=st.dataSaver?'none':'auto';el.muted=true;if(st.autoplay!==false&&!st.dataSaver)el.play().catch(()=>{})}
+      if(el.tagName==='VIDEO'){const st=vgSettings();el.preload=st.dataSaver?'none':'auto';el.muted=!vgSoundOn;el.volume=1;if(el.closest('#reels')&&st.autoplay!==false&&!st.dataSaver)el.play().catch(()=>{})}
     }catch(err){el.dataset.loaded='';const d=document.createElement('div');d.className='info';d.textContent='Media load fail — tap kore retry';d.onclick=()=>{d.remove();mediaIO.observe(el)};el.after(d)}
+    const all=[...document.querySelectorAll('video[data-media]')];const nx=all[all.indexOf(el)+1];
+    if(nx&&nx.dataset.media)fetchMedia(nx.dataset.media,nx.dataset.mime,+nx.dataset.chunks||1).catch(()=>{});
   }else if(!e.isIntersecting&&el.tagName==='VIDEO')el.pause();
-}),{threshold:.35,rootMargin:'300px'});
+}),{threshold:.2,rootMargin:'1200px'});
 function hydrate(root){(root||document).querySelectorAll('[data-media]:not([data-obs])').forEach(el=>{el.dataset.obs='1';mediaIO.observe(el)})}
 
 // ---------- feed / reels ----------
 function mediaHtml(p,cls,noControls){
   if(p.mediaId){
     if(p.mediaKind==='image')return `<img class="${cls}" data-media="${esc(p.mediaId)}" data-mime="${esc(p.mime)}" data-chunks="${p.chunks||1}" alt="${esc(p.caption)}">`;
-    return `<video class="${cls}" data-media="${esc(p.mediaId)}" data-mime="${esc(p.mime)}" data-chunks="${p.chunks||1}" ${noControls?'':'controls'} controlsList="nodownload" playsinline loop preload="metadata"></video>`;
+    return `<video class="${cls}" data-media="${esc(p.mediaId)}" data-mime="${esc(p.mime)}" data-chunks="${p.chunks||1}" ${p.poster?`poster="${esc(p.poster)}"`:''} controlsList="nodownload noremoteplayback" disablepictureinpicture playsinline loop preload="auto"></video>`;
   }
-  if(p.videoUrl)return `<video class="${cls}" src="${esc(p.videoUrl)}" ${noControls?'':'controls'} controlsList="nodownload" playsinline loop preload="auto"></video>`;
+  if(p.videoUrl)return `<video class="${cls}" src="${esc(p.videoUrl)}" controlsList="nodownload noremoteplayback" disablepictureinpicture playsinline loop preload="auto"></video>`;
   if(p.imageUrl)return `<img class="${cls}" src="${esc(p.imageUrl)}">`;
   return '';
 }
@@ -238,14 +284,13 @@ async function loadFeed(){
        <button aria-label="Share" onclick="vgShare('${esc(p.username)}','${esc(p.caption)}')">➤<small>Share</small></button>
        <button aria-label="Message" onclick="openQuickPage('messages');openConversation('${esc(p.username)}')">✉<small>Message</small></button>
        <button aria-label="Save" onclick="vgSave('${esc(p.id)}')">🔖<small>Save</small></button>
-       <button aria-label="Mute" onclick="vgMute(this)">🔇<small>Mute</small></button>
        <button aria-label="More" onclick="vgMore('${esc(p.username)}')">•••</button>
       </div></div>`).join('')
       :'<div class="info" style="padding:30px 18px">Ekhono reel nai — Create theke video upload korle ekhane play hobe.</div>';
     reels&&reels.querySelectorAll('video').forEach(v=>{v.style.cssText='width:100%;height:100%;object-fit:cover;display:block;background:#000'});
     const gridHtml=arr=>arr.filter(p=>p.mediaId||p.imageUrl||p.videoUrl).map(p=>
       p.mediaKind==='video'||p.videoUrl
-        ?`<video data-media="${esc(p.mediaId||'')}" data-mime="${esc(p.mime||'video/mp4')}" data-chunks="${p.chunks||1}" ${p.videoUrl?`src="${esc(p.videoUrl)}"`:''} muted playsinline preload="metadata" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;background:#000"></video>`
+        ?`<video data-thumb="1" data-media="${esc(p.mediaId||'')}" data-mime="${esc(p.mime||'video/mp4')}" data-chunks="${p.chunks||1}" ${p.videoUrl?`src="${esc(p.videoUrl)}"`:''} muted playsinline preload="metadata" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;background:#000"></video>`
         :mediaHtml(p,'')).join('');
     if($('exploregrid'))$('exploregrid').innerHTML=gridHtml(list);
     if($('profilegrid'))$('profilegrid').innerHTML=gridHtml(list.filter(p=>p.username===me()));
@@ -293,7 +338,7 @@ window.publishPreview=async()=>{
       type:uploadType==='story'?'Story':uploadType==='photo'?'Photo':'Reel',
       audience:$('audience')?$('audience').value:'Everyone',
       mediaId:media.mediaId||null,mediaKind:media.kind||null,mime:media.mime||null,
-      chunks:media.chunks||0,fileSize:media.size||0,
+      chunks:media.chunks||0,fileSize:media.size||0,poster:media.poster||'',
       createdAt:Date.now(),expiresAt:uploadType==='story'?Date.now()+86400000:null,likes:0});
     setP(100,'Published ✓ — feed ar reels-e play hobe');
     toast('Published ✓ video upload hoyeche');
@@ -403,7 +448,7 @@ function clearDemo(){
   if(plus)plus.onclick=()=>{const i=document.querySelector('#messages .message-tools input');if(i){i.focus();i.placeholder='⌕ Username search kore chat koro'}};
   document.querySelectorAll('#meetings *').forEach(e=>{if(e.children.length===0&&/screen share/i.test(e.textContent)){const card=e.closest('div,button');if(card)card.onclick=()=>window.vgScreenShare()}});
   document.querySelectorAll('p,small,div').forEach(e=>{if(e.children.length===0&&/front-end preview|Demo interface|Demo only|UI previews|prototype only|connect account service/i.test(e.textContent))e.textContent='VideoGram live — Firebase sync + in-app live/call (WebRTC).'});
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
 }
 clearDemo();loadFeed();
 document.addEventListener('click',e=>{if(e.target.tagName==='VIDEO'&&e.target.closest('#reels')){e.target.paused?e.target.play():e.target.pause()}},true);
@@ -471,7 +516,7 @@ setInterval(()=>{if(document.hidden)return;
    <button class="vg-create-opt" data-vgcreate="post" style="animation-delay:.03s"><span>🖼️</span><span><b>Post</b><small>Photo post upload</small></span></button>
    <button class="vg-create-opt" data-vgcreate="story" style="animation-delay:.09s"><span>◉</span><span><b>Story</b><small>24 hour photo/video story</small></span></button>
    <button class="vg-create-opt" data-vgcreate="reel" style="animation-delay:.15s"><span>🎬</span><span><b>Reel upload</b><small>Video reel — feed ar reels-e play hobe</small></span></button>
-   <button class="vg-create-opt" data-vgcreate="live" style="animation-delay:.21s"><span>🔴</span><span><b>Streaming / Live</b><small>Live room khulo, link share koro</small></span></button>
+   <button class="vg-create-opt" data-vgcreate="live" style="animation-delay:.21s"><span>🔴</span><span><b>Streaming / Live</b><small>Thumbnail + caption diye nijer live</small></span></button>
    <button id="vgCreateClose" style="width:100%;padding:12px;margin-top:12px;border:0;background:none;color:#fff;cursor:pointer">Cancel</button>
   </div>`;
   document.body.appendChild(ov);
@@ -483,7 +528,7 @@ setInterval(()=>{if(document.hidden)return;
     close();
     if(!me())return toast('Age login koro');
     const k=b.dataset.vgcreate;
-    if(k==='live'){toast('🔴 Live streaming room khulchi…');window.createMeeting();return}
+    if(k==='live'){toast('🔴 Nijer live setup khulchi…');window.createMeeting();return}
     openQuickPage('upload');
     const kind=k==='post'?'photo':k==='story'?'story':'video';
     const tab=document.querySelector('.upload-tab[data-kind="'+kind+'"]');
@@ -514,10 +559,6 @@ setInterval(()=>{if(document.hidden)return;
   .vg-rail button:active{transform:scale(.9)}`;
   document.head.appendChild(st);
 })();
-window.vgMute=btn=>{const v=btn.closest('.reel').querySelector('video');if(!v)return;
-  v.muted=!v.muted;btn.firstChild.textContent=v.muted?'🔇':'🔊';
-  btn.querySelector('small').textContent=v.muted?'Mute':'Sound';
-  if(!v.muted)v.play().catch(()=>{})};
 window.vgMore=target=>{
   const a=prompt('@'+target+' — 1 Share, 2 Message, 3 Report, 4 Block');
   if(a==='1')vgShare(target,'');
@@ -527,7 +568,7 @@ window.vgMore=target=>{
 };
 
 // ---------- V12: settings all working + comment sheet + create-menu fix ----------
-const VG_VER='12';
+const VG_VER='13';
 (function(){ // create menu must NEVER show on entry; Cancel/backdrop close
   const st=document.createElement('style');
   st.textContent=`#vgCreateMenu[hidden],#vgCommentSheet[hidden]{display:none!important}
@@ -545,9 +586,9 @@ const VG_VER='12';
     const c=$('vgCreateClose');if(c)c.onclick=close;
     m.addEventListener('click',e=>{if(e.target===m)close()});
   }
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js?v=12').then(r=>r.update()).catch(()=>{});
+  if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister())).catch(()=>{});
   if(window.caches&&localStorage.getItem('vg_cache_ver')!==VG_VER){
-    caches.keys().then(ks=>Promise.all(ks.filter(k=>k!=='videogram-v12').map(k=>caches.delete(k))));
+    caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k))));
     localStorage.setItem('vg_cache_ver',VG_VER);
   }
 })();
@@ -1247,7 +1288,7 @@ window.vgVisitProfile=async(user)=>{
     ${mine.filter(x=>x.mediaId||x.videoUrl||x.imageUrl).map(x=>`
      <div style="position:relative;cursor:pointer" onclick="vgPlayPost('${esc(x.id)}')">
       ${x.mediaKind==='video'||x.videoUrl
-        ?`<video data-media="${esc(x.mediaId||'')}" data-mime="${esc(x.mime||'video/mp4')}" data-chunks="${x.chunks||1}" ${x.videoUrl?`src="${esc(x.videoUrl)}"`:''} muted playsinline preload="metadata" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#000"></video>`
+        ?`<video data-thumb="1" data-media="${esc(x.mediaId||'')}" data-mime="${esc(x.mime||'video/mp4')}" data-chunks="${x.chunks||1}" ${x.videoUrl?`src="${esc(x.videoUrl)}"`:''} muted playsinline preload="metadata" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;background:#000"></video>`
         :mediaHtml(x,'')}
       <span style="position:absolute;left:6px;bottom:6px;background:#000a;padding:2px 8px;border-radius:10px;font-size:11px">👁 ${x.views||0}</span>
      </div>`).join('')||'<div style="grid-column:1/-1;text-align:center;color:#9da2b7;padding:18px">Post nai ekhono</div>'}
@@ -1381,4 +1422,57 @@ setInterval(()=>{document.querySelectorAll('#feed .post,#reels .reel').forEach((
     });
   };
   setInterval(annotate,2000);annotate();
+})();
+
+// ---------- V13: no download, fullscreen stable, progress bar + loop ----------
+(function(){
+  const st=document.createElement('style');
+  st.textContent=`html,body{height:100dvh;overscroll-behavior:none}
+  .nav-dock{position:fixed!important;left:50%;transform:translateX(-50%);z-index:80}
+  video{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+  .vg-progress{position:relative;height:22px;margin:-26px 10px 4px;z-index:6;display:flex;align-items:center;gap:8px;cursor:pointer;touch-action:none}
+  .vg-progress .track{flex:1;height:4px;border-radius:4px;background:#ffffff44;overflow:hidden}
+  .vg-progress .fill{height:100%;width:0;background:#ff2d55;border-radius:4px}
+  .vg-progress .time{font-size:11px;color:#fff;text-shadow:0 1px 4px #000;font-weight:700;min-width:74px;text-align:right}`;
+  document.head.appendChild(st);
+  const fmt=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+  function attach(v){
+    if(v.dataset.vgBar||v.hasAttribute('data-thumb'))return;v.dataset.vgBar='1';
+    v.loop=true;v.disablePictureInPicture=true;v.setAttribute('disablepictureinpicture','');
+    v.setAttribute('controlsList','nodownload noremoteplayback');
+    v.addEventListener('contextmenu',e=>e.preventDefault());
+    v.addEventListener('dragstart',e=>e.preventDefault());
+    v.addEventListener('ended',()=>{v.currentTime=0;v.play().catch(()=>{})}); // loop restart
+    const bar=document.createElement('div');bar.className='vg-progress';
+    bar.innerHTML='<div class="track"><div class="fill"></div></div><span class="time">0:00/0:00</span>';
+    v.after(bar);
+    const fill=bar.querySelector('.fill'),time=bar.querySelector('.time');
+    const upd=()=>{const d=v.duration||0;fill.style.width=(d?v.currentTime/d*100:0)+'%';time.textContent=fmt(v.currentTime)+'/'+fmt(d)};
+    v.addEventListener('timeupdate',upd);v.addEventListener('loadedmetadata',upd);v.addEventListener('durationchange',upd);
+    let seeking=false;
+    const seek=e=>{const r=bar.querySelector('.track').getBoundingClientRect();
+      const ratio=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));
+      if(v.duration)v.currentTime=ratio*v.duration;upd()};
+    bar.addEventListener('pointerdown',e=>{e.stopPropagation();e.preventDefault();seeking=true;bar.setPointerCapture(e.pointerId);seek(e)});
+    bar.addEventListener('pointermove',e=>{if(seeking){e.stopPropagation();seek(e)}});
+    bar.addEventListener('pointerup',e=>{seeking=false;e.stopPropagation()});
+    bar.addEventListener('click',e=>e.stopPropagation());
+  }
+  const scan=()=>document.querySelectorAll('video').forEach(attach);
+  new MutationObserver(scan).observe(document.body,{childList:true,subtree:true});scan();
+  document.addEventListener('contextmenu',e=>{if(e.target.closest('video,img'))e.preventDefault()});
+  // Fullscreen stable: picker/click-e beriye gele porer tap-e abar fullscreen
+  let wantFS=false,explicitExit=false;
+  document.addEventListener('click',e=>{
+    if(e.target.closest('.floating-fullscreen,.screen-control'))explicitExit=!!document.fullscreenElement;
+  },true);
+  document.addEventListener('fullscreenchange',()=>{
+    if(document.fullscreenElement){wantFS=true;explicitExit=false}
+    else if(explicitExit){wantFS=false;explicitExit=false}
+  });
+  const reFS=()=>{if(wantFS&&!document.fullscreenElement&&document.documentElement.requestFullscreen)
+    document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})};
+  document.addEventListener('pointerdown',()=>setTimeout(reFS,50));
+  document.addEventListener('change',e=>{if(e.target.type==='file')setTimeout(reFS,300)},true);
+  window.addEventListener('focus',()=>setTimeout(reFS,300));
 })();
